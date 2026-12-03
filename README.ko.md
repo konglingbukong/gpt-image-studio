@@ -21,6 +21,7 @@
 - **AI에게 “잔액 동기화해 줘”라고 말하세요.** MCP를 연결하고 AI가 접근할 수 있는 브라우저에서 OpenAI에 로그인하세요. AI가 청구 페이지의 API 크레딧 잔액과 조직을 확인하고 로컬 작업대에 기록합니다. 주기적으로 갱신하려면 [선택 사항인 브라우저 확장 프로그램](extension/README.md)을 사용할 수 있습니다.
 - **5개 언어**: English, 中文, 日本語, 한국어, Русский. 브라우저 언어를 따라가며 페이지에서 바꿀 수도 있습니다.
 - **중계 서비스 지원**: one-api, new-api 등 OpenAI 호환 중계 서비스를 지원하며, 이미지 URL 응답, 장당 과금, 중계 서비스 실제 잔액 조회도 됩니다(아래 「중계 서비스」 참고).
+- **ByteDance Seedream 공식 지원**: Seedream 5.5 / 5.0 Pro / 5.0 Flash / 4.0을 Volcano Engine Ark(火山方舟) 공식 API로 사용합니다. 중계 서비스는 필요 없습니다. 같은 모델 메뉴에 함께 있고, 5.5는 4K와 투명 배경을 지원하며 참조 이미지는 최대 10장, 비용은 위안화로 계산합니다(아래 「Seedream」 참고).
 - **의존성 없음**: Python 3.9 이상만 있으면 됩니다. `pip install`이 필요 없습니다.
 
 ### v0.5.0 의상과 포즈 자료실
@@ -101,6 +102,18 @@ OpenAI에 직접 연결하지 않고 중계 서비스(one-api, new-api 등)를 �
 - **연결 테스트**: `GET /models`만 구현한 중계 서비스에서도 동작합니다.
 
 명령줄에서는 `config.json`의 `"api_url"`, `"api_key"`, `"model"`, `"minimal_params": true`, `"rates": {"per_image": 0.04}`, `"balance_source": "auto" | "relay" | "manual"`로 설정합니다.
+
+## Seedream (ByteDance, Volcano Engine Ark)
+
+Seedream 모델은 GPT Image와 같은 모델 메뉴에 있습니다. 선택하면 요청이 전용 키로 Volcano Engine Ark(火山方舟) 공식 API에 바로 전송되며, 중계 서비스를 거치지 않습니다.
+
+- **준비**: Volcano Engine Ark 콘솔에서 쓸 Seedream 모델을 활성화하고 충전한 뒤 API 키를 만듭니다. 키는 설정 → API → **Seedream (Volcano Engine Ark)**에 입력하거나 환경 변수 `ARK_API_KEY`로 설정합니다. 「**Seedream 연결 테스트**」로 무료로 확인할 수 있습니다.
+- **모델**: Seedream 5.5(최대 4K, 투명 배경), 5.0 Pro(최대 2K, 얼굴 품질 최고), 5.0 Flash(가장 저렴), 4.0. 크기는 1K / 1.5K / 2K / 4K 단계이며 비율은 16:1까지 자유롭게. 참조 이미지는 최대 10장(4.0은 14장).
+- **비용**: Volcano Engine 계정에서 위안화로 차감되며 장당 약 ¥0.12~0.60(5.5의 4K는 ¥0.52)이고, USD 지출과 따로 집계합니다. Ark 키로는 잔액을 조회할 수 없으므로 설정 → 잔액 → Volcano Engine에서 한 번 잔액을 입력하고 충전할 때마다 기록하세요. 이후 이 도구의 지출을 빼서 계산합니다.
+- **GPT Image와 다른 점**: 품질 설정과 마스크 부분 수정이 없습니다(바꿀 내용은 프롬프트에 적습니다). AI 워터마크는 기본으로 꺼져 있습니다. 「프롬프트 재작성」으로 모델이 프롬프트를 다시 쓰는 정도(표준 / 빠름)를 고릅니다.
+- **해외 계정(BytePlus ModelArk)**: Seedream API URL을 `https://ark.ap-southeast.bytepluses.com/api/v3`로 설정하고 모델 이름은 `dola-seedream-…`을 씁니다.
+
+명령줄: `python scripts/gen.py --prompt-file p.txt --model doubao-seedream-5-5-261028 --size "4K 9:16"`. `config.json` 항목: `"ark_api_key"`, `"ark_api_url"`, `"ark_watermark"`, `"ark_optimize"`, `"ark_low_balance_warn"`, `"ark_prices"`.
 
 ## 명령줄
 

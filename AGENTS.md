@@ -1,6 +1,6 @@
 # gpt-image — instructions for AI agents
 
-This folder is an image generation tool: the user's own OpenAI API key + the official OpenAI Images API. Full details are in `SKILL.md` in this folder. If `rules.local.md` exists (the user's personal preferences), read it first; it overrides this file where they conflict. Reply to the user in their own language.
+This folder is an image generation tool: the user's own OpenAI API key + the official OpenAI Images API, and optionally ByteDance Seedream through the official Volcano Engine Ark API (`--model doubao-seedream-5-5-261028` etc., key in `ARK_API_KEY`, prices in CNY — see `SKILL.md`). Full details are in `SKILL.md` in this folder. If `rules.local.md` exists (the user's personal preferences), read it first; it overrides this file where they conflict. Reply to the user in their own language.
 
 ## Three ways to use it — pick what your environment supports
 
@@ -15,7 +15,7 @@ This folder is an image generation tool: the user's own OpenAI API key + the off
 
 ## Rules
 
-- It costs the user money. With no spec requested, use 2K + high (about $0.06 per image). For 4K, xhigh, max or several images, **tell the user the rough cost first**.
+- It costs the user money. With no spec requested, use 2K + high (about $0.06 per image). Seedream costs ¥0.12–0.60 per image (4K on 5.5: ¥0.52). For 4K, xhigh, max or several images, **tell the user the rough cost first**.
 - **After every run, tell the user what it cost and today's total** (both are in the output), and give them the image path or show the image.
 - Don't change `--out-dir`, or the web workbench won't see the image.
 - On errors, pass the message to the user as-is. Common causes: no key (add it in the web page's Settings), network (set `proxy` in `config.json`), invalid size.

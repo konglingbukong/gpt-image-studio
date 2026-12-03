@@ -21,6 +21,7 @@
 - **Sync your OpenAI balance.** Tell your AI **“sync my balance”** (or **“同步余额”**). For periodic updates, you can also use the [optional browser extension](extension/README.md).
 - **5 languages.** English, 中文, 日本語, 한국어 and Русский. The language follows your browser and can be switched in the page.
 - **Relay services supported.** Works with OpenAI-compatible relays (one-api, new-api …), including image-URL responses, per-image pricing and reading the relay's real balance. See [Relay services](#relay-services-openai-compatible-proxies).
+- **ByteDance Seedream, officially.** Seedream 5.5 / 5.0 Pro / 5.0 Flash / 4.0 through the official Volcano Engine Ark API — no relay. Mixed into the same model menu; 4K on 5.5, transparent backgrounds, up to 10 reference images, costs in CNY. See [Seedream](#seedream-bytedance-volcano-engine-ark).
 - **Zero dependencies.** You only need Python 3.9 or later. Nothing to `pip install`.
 
 ### Local outfit and pose libraries
@@ -112,6 +113,18 @@ Many people reach gpt-image through a relay / proxy service instead of OpenAI di
 - **Connection test:** works with relays that only implement `GET /models`.
 
 Command-line equivalents in `config.json`: `"api_url"`, `"api_key"`, `"model"`, `"minimal_params": true`, `"rates": {"per_image": 0.04}`, `"balance_source": "auto" | "relay" | "manual"`.
+
+## Seedream (ByteDance, Volcano Engine Ark)
+
+Seedream models sit in the same model menu as GPT Image; picking one sends the request straight to the official Volcano Engine Ark API (火山方舟) with its own key — no relay involved.
+
+- **Setup:** in the Volcano Engine Ark console, activate the Seedream models you want, top up the account and create an API key. Put the key in Settings → API → **Seedream (Volcano Engine Ark)**, or set the `ARK_API_KEY` environment variable. **Test Seedream connection** checks it for free.
+- **Models:** Seedream 5.5 (up to 4K, transparent backgrounds), 5.0 Pro (up to 2K, best faces), 5.0 Flash (cheapest) and 4.0. Sizes come in 1K / 1.5K / 2K / 4K tiers at any aspect ratio up to 16:1; up to 10 reference images (14 on 4.0).
+- **Cost:** charged in CNY to your Volcano Engine account, about ¥0.12–0.60 per image (4K on 5.5: ¥0.52), and tracked separately from USD spending. The Ark key can't read your balance, so enter it once under Settings → Balance → Volcano Engine balance and record top-ups; the studio subtracts what it spends.
+- **Differences from GPT Image:** no quality setting and no mask inpainting (describe the change in the prompt instead). No AI watermark by default. "Prompt rewriting" picks how much the model rewrites your prompt (standard / fast).
+- **International accounts (BytePlus ModelArk):** set the Seedream API URL to `https://ark.ap-southeast.bytepluses.com/api/v3` and use the `dola-seedream-…` model names.
+
+Command line: `python scripts/gen.py --prompt-file p.txt --model doubao-seedream-5-5-261028 --size "4K 9:16"`. `config.json` fields: `"ark_api_key"`, `"ark_api_url"`, `"ark_watermark"`, `"ark_optimize"`, `"ark_low_balance_warn"`, `"ark_prices"`.
 
 ## Command line
 

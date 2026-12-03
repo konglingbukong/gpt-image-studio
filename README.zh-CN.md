@@ -21,6 +21,7 @@
 - **对 AI 说「同步余额」。** AI 会从 OpenAI 官网读取当前组织的 API 余额，写回本地工作台。想定时更新，也可以使用[可选浏览器扩展](extension/README.md#中文)。
 - **五种语言**：English、中文、日本語、한국어、Русский，默认跟随浏览器语言，也可以在网页上切换。
 - **支持中转站**：兼容 one-api、new-api 等 OpenAI 中转，支持返回图片链接、按张计费、直接读取中转站的真实余额，见下面的[中转站](#中转站兼容-openai-的中转服务)一节。
+- **官方接入字节 Seedream（即梦）**：Seedream 5.5 / 5.0 Pro / 5.0 Flash / 4.0 走火山方舟官方 API，不经过中转站。和 GPT 混在同一个模型菜单里；5.5 能出 4K、透明背景，最多 10 张参考图，按人民币计费。见下面的「Seedream」。
 - **零依赖**：只需要 Python 3.9 以上，不用 `pip install` 任何东西。
 
 ### 本地服装与姿势图库
@@ -126,6 +127,18 @@ key 也可以用环境变量 `OPENAI_API_KEY` 提供，或者写进 `config.json
 - **测试连接**：只支持 `GET /models` 的中转站也能正常测试。
 
 命令行对应的 `config.json` 字段：`"api_url"`、`"api_key"`、`"model"`、`"minimal_params": true`、`"rates": {"per_image": 0.04}`、`"balance_source": "auto" | "relay" | "manual"`。
+
+## Seedream（字节即梦，火山方舟官方接口）
+
+Seedream 模型和 GPT Image 在同一个模型菜单里，选中后请求直接发到火山方舟官方接口，用的是火山自己的 key，不经过任何中转站。
+
+- **准备**：在火山方舟控制台开通要用的 Seedream 模型、充值、创建 API Key。把 key 填到 设置 → API 配置 → **Seedream（火山方舟）**，或者设置环境变量 `ARK_API_KEY`。点「**测试 Seedream 连接**」免费检查能不能用。
+- **模型**：Seedream 5.5（最高 4K，能出透明背景）、5.0 Pro（最高 2K，人脸最好）、5.0 Flash（最便宜）、4.0。尺寸分 1K / 1.5K / 2K / 4K 档，比例随意（最宽 16:1）；最多 10 张参考图（4.0 是 14 张）。
+- **费用**：从火山账户扣人民币，每张约 ¥0.12～0.60（5.5 出 4K 是 ¥0.52），和美元花费分开统计。火山的 key 查不了余额，所以在 设置 → 余额 → 火山方舟余额 里填一次当前余额、充值时记一笔，之后自动减去本工具的花费。
+- **和 GPT 的区别**：没有「质量」档位，也没有遮罩局部重绘（把要改的地方写进提示词）。默认不加 AI 水印。「提示词改写」决定模型改写你提示词的程度（标准 / 快速）。
+- **海外账号（BytePlus ModelArk）**：Seedream 接口地址填 `https://ark.ap-southeast.bytepluses.com/api/v3`，模型名用 `dola-seedream-…`。
+
+命令行：`python scripts/gen.py --prompt-file p.txt --model doubao-seedream-5-5-261028 --size "4K 9:16"`。`config.json` 字段：`"ark_api_key"`、`"ark_api_url"`、`"ark_watermark"`、`"ark_optimize"`、`"ark_low_balance_warn"`、`"ark_prices"`。
 
 ## 命令行用法
 

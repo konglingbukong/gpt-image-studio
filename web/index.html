@@ -149,6 +149,9 @@ svg{flex:none}
 .chip{border:1px solid transparent;background:var(--chip);border-radius:999px;padding:3px 11px;font-size:13px;user-select:none;cursor:pointer}
 .chip:hover{background:var(--chip-h)}
 .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.chip.off{opacity:.4;cursor:not-allowed}
+.pop .grp{padding:8px 8px 4px;font-size:11px;color:var(--faint);font-weight:600;letter-spacing:.02em}
+.pop .grp:first-child{padding-top:2px}
 .pop .opt{display:flex;justify-content:space-between;gap:16px;padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
 .pop .opt:hover{background:var(--chip)}
 .pop .opt.on{color:var(--accent);font-weight:600}
@@ -311,7 +314,7 @@ body.mode-local .browser-only{display:none!important}
         <h4 style="margin-top:12px" data-i18n="size.custom"></h4><input class="inp" id="customSize" data-i18n-ph="ph.custom">
         <div class="hint" id="sizeHint" style="margin-top:8px"></div>
       </div></div>
-    <div class="ctl"><button class="cbtn" data-pop="popQ"><span data-i18n="lb.quality"></span><span id="lblQ"></span></button>
+    <div class="ctl" id="ctlQ"><button class="cbtn" data-pop="popQ"><span data-i18n="lb.quality"></span><span id="lblQ"></span></button>
       <div class="pop" id="popQ"></div></div>
     <div class="ctl"><button class="cbtn" data-pop="popN"><span id="lblN"></span></button>
       <div class="pop" id="popN" style="min-width:150px"></div></div>
@@ -322,11 +325,13 @@ body.mode-local .browser-only{display:none!important}
         <div class="field"><label data-i18n="f.name"></label><input class="inp" id="name" data-i18n-ph="ph.name"></div>
         <div class="grid2">
           <div class="field"><label data-i18n="f.format"></label><select class="inp" id="format"><option>png</option><option>jpeg</option><option>webp</option></select></div>
-          <div class="field"><label data-i18n="f.moderation"></label><select class="inp" id="moderation"><option value="auto">auto</option><option value="low">low</option></select></div>
+          <div class="field gpt-only"><label data-i18n="f.moderation"></label><select class="inp" id="moderation"><option value="auto">auto</option><option value="low">low</option></select></div>
+          <div class="field ark-only"><label data-i18n="f.optimize"></label><select class="inp" id="optimize"><option value="standard" data-i18n="opt.standard"></option><option value="fast" data-i18n="opt.fast"></option></select></div>
         </div>
         <div class="field"><label data-i18n="f.background"></label><select class="inp" id="background"><option value="auto">auto</option>
           <option value="opaque" data-i18n="bg.opaque"></option><option value="transparent" data-i18n="bg.transparent"></option></select></div>
-        <div class="field" style="margin:0"><label data-i18n="f.mask"></label><input type="file" id="maskFile" accept="image/png" class="hint"></div>
+        <div class="field gpt-only" style="margin:0"><label data-i18n="f.mask"></label><input type="file" id="maskFile" accept="image/png" class="hint"></div>
+        <div class="hint ark-only" data-i18n="ark.maskNote"></div>
       </div></div>
     <span class="est" id="est"></span>
     <button class="send" id="go" data-i18n-title="title.go"><svg class="ic"><use href="#i-send"/></svg></button>
@@ -369,6 +374,15 @@ body.mode-local .browser-only{display:none!important}
           <div class="hint" style="margin:8px 0 12px" data-i18n-html="relay.note"></div>
           <div class="row"><button class="btn" id="testBtn" data-i18n="btn.test"></button></div>
           <div class="msg" id="testMsg"></div>
+          <h3 style="margin-top:26px" data-i18n="arkapi.title"></h3>
+          <div class="hint" style="margin:-4px 0 12px" data-i18n-html="arkapi.note"></div>
+          <div class="field"><label>API URL</label><input class="inp" id="s_ark_api_url" placeholder="https://ark.cn-beijing.volces.com/api/v3">
+            <span class="hint" data-i18n-html="arkapi.url.hint"></span></div>
+          <div class="field"><label>API Key</label><input class="inp" id="s_ark_api_key" type="password" autocomplete="off">
+            <span class="hint" id="arkKeyHint"></span></div>
+          <div class="switch"><div><span data-i18n="arkapi.watermark"></span><small data-i18n="arkapi.watermark.hint"></small></div><button class="tg" id="s_ark_watermark"></button></div>
+          <div class="row"><button class="btn" id="testArkBtn" data-i18n="btn.testArk"></button></div>
+          <div class="msg" id="testArkMsg"></div>
         </section>
 
         <section data-s="bal">
@@ -389,6 +403,16 @@ body.mode-local .browser-only{display:none!important}
           <div class="field"><label data-i18n="admin.label"></label><input class="inp" id="s_admin_key" type="password" autocomplete="off">
             <span class="hint" data-i18n="admin.hint"></span></div>
           <div class="field"><label data-i18n="lowwarn.label"></label><input class="inp" id="s_low_balance_warn" type="number" step="1"></div>
+          <h3 style="margin-top:26px" data-i18n="arkbal.title"></h3>
+          <div class="balbox" id="arkBalBox"></div>
+          <div class="field"><label data-i18n="arkbal.calLabel"></label>
+            <div class="row"><input class="inp" id="s_ark_balance" type="number" step="0.01" data-i18n-ph="arkbal.ph">
+              <button class="btn" id="arkCalBtn" data-i18n="btn.cal"></button></div>
+            <span class="hint" data-i18n="arkbal.calHint"></span></div>
+          <div class="field"><label data-i18n="arkbal.topupLabel"></label>
+            <div class="row"><input class="inp" id="s_ark_topup" type="number" step="0.01" min="0" placeholder="10">
+              <button class="btn" id="arkTopupBtn" data-i18n="btn.topup"></button></div></div>
+          <div class="field"><label data-i18n="arkbal.lowwarn"></label><input class="inp" id="s_ark_low_balance_warn" type="number" step="1"></div>
         </section>
 
         <section data-s="habit">
@@ -492,7 +516,7 @@ body.mode-local .browser-only{display:none!important}
 <script src="backend.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const TIERS=["1K","2K","4K"], RATIOS=["16:9","9:16","1:1","4:3","3:4","3:2","2:3","21:9"];
+const TIERS=["1K","2K","4K"], ARK_TIERS=["1K","1.5K","2K","4K"], RATIOS=["16:9","9:16","1:1","4:3","3:4","3:2","2:3","21:9"];
 const QUALS=["low","medium","high","xhigh","max","auto"];
 const MODELS=[
   ["gpt-image-2.6-sunburst","model.sunburst"],
@@ -502,9 +526,20 @@ const MODELS=[
   ["gpt-image-2","model.alias"],
   ["gpt-image-2-2026-04-21","model.snapshot"],
 ];
-for(const [model] of MODELS) $("#modelList").append(new Option(model,model));
+const ARK=BB.ark, isArk=m=>ARK.isArk(m);
+const ARK_HINT={"seedream-5-5":"model.ark55","seedream-5-0-pro":"model.ark50pro","seedream-5-0-flash":"model.ark50flash","seedream-4-0":"model.ark40"};
+const ARK_MODELS=ARK.IDS.map(id=>[id,ARK_HINT[ARK.family(id)]]);
+for(const [model] of [...MODELS,...ARK_MODELS]) $("#modelList").append(new Option(model,model));
+const mlabel=m=>isArk(m)?ARK.label(m):String(m||"").replace("gpt-image-","");
+const tiersFor=m=>isArk(m)?ARK_TIERS:TIERS;
+const tierOk=(m,tier)=>!isArk(m)||ARK.TIER_AREA[tier]<=ARK.spec(m).max_px;
+const cny=v=>v==null?"—":`¥${(+v).toFixed(2)}`;
+/* 一条记录 / 一次结果的花费：Seedream 是人民币，GPT 是美元 */
+const costOf=m=>m.currency==="CNY"?cny(m.cost_cny):usd(m.cost_usd);
+const moneyOf=m=>m.currency==="CNY"?cny(m.cost_cny):money(m.cost_usd);
+const cnyRate=()=>{const[c,r]=fxCfg();return c==="CNY"&&r?r:7.1};
 const st={tier:"2K",ratio:"16:9",quality:"high",model:"gpt-image-2.6-sunburst",n:1,refs:[],mask:null,busy:false};
-let S={}, HIST=[], CUR_SIZE="", BAL=null;
+let S={}, HIST=[], CUR_SIZE="", BAL=null, ARK_BAL={set:false};
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const usd=v=>v==null?"—":`$${v.toFixed(Math.abs(v)<0.1?4:Math.abs(v)<10?3:2)}`;
@@ -543,6 +578,27 @@ function store(k,v){try{localStorage.setItem("gi2_"+k,JSON.stringify(v))}catch(e
 function load(k,d){try{const v=localStorage.getItem("gi2_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}
 function toast(m){const e=$("#toast");e.textContent=m;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),1800)}
 const fileUrl=p=>MODE==="browser"?p:BASE+"/img/"+encodeURIComponent(p.split(/[\\/]/).pop());
+/* 缩略图：卡片只有巴掌大，原图却是 4K、十几 MB。先要 /thumb/，没有就退回原图，原图加载完顺手缩一张存回去，下次就快了 */
+function thumbImg(p,attrs=""){
+  if(MODE==="browser")return `<img ${attrs} src="${p}">`;
+  const name=p.split(/[\\/]/).pop();
+  return `<img ${attrs} decoding="async"${BASE?' crossorigin="anonymous"':""} src="${BASE}/thumb/${encodeURIComponent(name)}" data-full="${esc(fileUrl(p))}" data-name="${esc(name)}">`;
+}
+document.addEventListener("error",e=>{const im=e.target;
+  if(im.tagName==="IMG"&&im.dataset.full&&!im.dataset.fell){im.dataset.fell="1";im.src=im.dataset.full}},true);
+document.addEventListener("load",e=>{const im=e.target;
+  if(im.tagName==="IMG"&&im.dataset.fell==="1"){im.dataset.fell="2";makeThumb(im)}},true);
+async function makeThumb(im){
+  try{
+    const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)return;
+    const k=Math.min(1,480/Math.min(w,h),1600/Math.max(w,h));
+    const c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
+    const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(im,0,0,c.width,c.height);
+    let data=c.toDataURL("image/webp",0.85);
+    if(!data.startsWith("data:image/webp"))data=c.toDataURL("image/png");  // 不支持 webp 的浏览器；png 能保住透明背景
+    await api("/api/thumb",{name:im.dataset.name,data});
+  }catch(e){}  // 缩略图只是加速，失败了照样显示原图
+}
 const fileName=(m,p,j=0)=>MODE==="browser"?`${m.id}${m.files.length>1?"_"+(j+1):""}.${m.params.output_format||"png"}`:p.split(/[\\/]/).pop();
 async function downloadImg(url,name){
   // 跨域地址加 download 属性没用，先取成 blob 再下载
@@ -569,36 +625,52 @@ function rerender(){applyI18n();applyMode();renderComposer();drawRefs();drawGall
 
 /* ---------- 底部参数 ---------- */
 function sizeText(){const c=$("#customSize").value.trim();return c||`${st.tier} ${st.ratio}`}
+/* 选 Seedream 时：没有质量 / 审核 / 遮罩，多一个「提示词改写」，档位多 1.5K，4K 只有 5.5 能选 */
+function applyProvider(){
+  const ark=isArk(st.model), sp=ark?ARK.spec(st.model):null;
+  if(!tiersFor(st.model).includes(st.tier)||!tierOk(st.model,st.tier))st.tier="2K";
+  $("#ctlQ").style.display=ark?"none":"";
+  $$(".gpt-only").forEach(e=>e.style.display=ark?"none":"");
+  $$(".ark-only").forEach(e=>e.style.display=ark?"":"none");
+  $("#optimize").closest(".field").style.display=ark&&sp.optimize.includes("fast")?"":"none";
+  const webp=$("#format").querySelector("option:last-child");webp.disabled=ark;if(ark&&$("#format").value==="webp")$("#format").value="png";
+  const tr=$("#background").querySelector('option[value="transparent"]');tr.disabled=ark&&!sp.transparent;
+  if(tr.disabled&&$("#background").value==="transparent")$("#background").value="auto";
+}
 function renderComposer(){
-  $("#lblModel").textContent=st.model.replace("gpt-image-","");
+  applyProvider();
+  $("#lblModel").textContent=mlabel(st.model);
   $("#lblQ").textContent=st.quality;
   $("#lblN").textContent=t("n.imgs",{n:st.n});
   $("#lblSize").textContent=$("#customSize").value.trim()||`${st.tier} · ${st.ratio}`;
-  const known=MODELS.some(([v])=>v===st.model);
-  $("#popModel").innerHTML=MODELS.map(([v,k])=>`<div class="opt ${st.model===v?"on":""}" data-v="${v}">${v}<small>${t(k)}</small></div>`).join("")
+  const known=[...MODELS,...ARK_MODELS].some(([v])=>v===st.model);
+  const optHtml=([v,k],lab)=>`<div class="opt ${st.model===v?"on":""}" data-v="${v}" title="${esc(v)}">${esc(lab)}<small>${t(k)}</small></div>`;
+  $("#popModel").innerHTML=`<div class="grp">${t("model.groupGpt")}</div>`+MODELS.map(x=>optHtml(x,x[0])).join("")
+    +`<div class="grp">${t("model.groupArk")}</div>`+ARK_MODELS.map(x=>optHtml(x,ARK.label(x[0]))).join("")
     +`<div style="padding:8px 4px 2px"><input class="inp" id="customModel" placeholder="${esc(t("model.customPh"))}" value="${known?"":esc(st.model)}"></div>`;
   $("#popQ").innerHTML=QUALS.map(v=>`<div class="opt ${st.quality===v?"on":""}" data-v="${v}">${v}<small>${t("q."+v)}</small></div>`).join("");
   $("#popN").innerHTML=[1,2,3,4].map(v=>`<div class="opt ${st.n===v?"on":""}" data-v="${v}">${t("n.imgs",{n:v})}</div>`).join("");
-  $("#tiers").innerHTML=TIERS.map(v=>`<span class="chip ${st.tier===v?"on":""}" data-v="${v}">${v}</span>`).join("");
+  $("#tiers").innerHTML=tiersFor(st.model).map(v=>tierOk(st.model,v)?`<span class="chip ${st.tier===v?"on":""}" data-v="${v}">${v}</span>`
+    :`<span class="chip off" title="${esc(t("size.arkNo4k"))}">${v}</span>`).join("");
   $("#ratios").innerHTML=RATIOS.map(v=>`<span class="chip ${st.ratio===v?"on":""}" data-v="${v}">${v}</span>`).join("");
   checkSize();
 }
 let sizeT;
 function checkSize(){clearTimeout(sizeT);sizeT=setTimeout(async()=>{
-  const r=await api("/api/size",{size:sizeText()});
+  const r=await api("/api/size",{size:sizeText(),model:st.model});
   CUR_SIZE=r.error?"":r.size;
   $("#sizeHint").innerHTML=r.error?`<span style="color:var(--danger)">${esc(r.error)}</span>`:t("size.actual",{s:r.size.replace("x"," × ")});
   $("#est").innerHTML=estText();
 },120)}
 function saveComposer(){store("c",{tier:st.tier,ratio:st.ratio,quality:st.quality,model:st.model,n:st.n,custom:$("#customSize").value,
-  name:$("#name").value,format:$("#format").value,moderation:$("#moderation").value,background:$("#background").value})}
+  name:$("#name").value,format:$("#format").value,moderation:$("#moderation").value,background:$("#background").value,optimize:$("#optimize").value})}
 function restoreComposer(){
   const c=load("c",null);
   st.tier=c?.tier||st.tier; st.ratio=c?.ratio||st.ratio;
   st.quality=c?.quality||S.quality||"high"; st.model=c?.model||S.model||st.model; st.n=c?.n||1;
-  if(!c&&S.size){const m=String(S.size).match(/^(1K|2K|4K)\s+(\d+:\d+)$/i);if(m){st.tier=m[1].toUpperCase();st.ratio=m[2]}else $("#customSize").value=S.size}
+  if(!c&&S.size){const m=String(S.size).match(/^(1K|1\.5K|2K|4K)\s+(\d+:\d+)$/i);if(m){st.tier=m[1].toUpperCase();st.ratio=m[2]}else $("#customSize").value=S.size}
   if(c){$("#customSize").value=c.custom||"";$("#name").value=c.name||"";$("#format").value=c.format||S.format||"png";
-    $("#moderation").value=c.moderation||S.moderation||"auto";$("#background").value=c.background||"auto"}
+    $("#moderation").value=c.moderation||S.moderation||"auto";$("#background").value=c.background||"auto";$("#optimize").value=c.optimize||S.ark_optimize||"standard"}
   else{$("#format").value=S.format||"png";$("#moderation").value=S.moderation||"auto"}
   $("#prompt").value=load("prompt","");autoGrow();
 }
@@ -615,28 +687,35 @@ $("#popModel").addEventListener("change",e=>{if(e.target.id==="customModel"){con
 $("#popModel").addEventListener("keydown",e=>{if(e.target.id==="customModel"&&e.key==="Enter"){e.preventDefault();e.target.blur()}});
 $("#popQ").onclick=e=>{const o=e.target.closest(".opt");if(o){st.quality=o.dataset.v;closePops();renderComposer();saveComposer()}};
 $("#popN").onclick=e=>{const o=e.target.closest(".opt");if(o){st.n=+o.dataset.v;closePops();renderComposer();saveComposer()}};
-$("#tiers").onclick=e=>{const c=e.target.closest(".chip");if(c){st.tier=c.dataset.v;$("#customSize").value="";renderComposer();saveComposer()}};
+$("#tiers").onclick=e=>{const c=e.target.closest(".chip:not(.off)");if(c){st.tier=c.dataset.v;$("#customSize").value="";renderComposer();saveComposer()}};
 $("#ratios").onclick=e=>{const c=e.target.closest(".chip");if(c){st.ratio=c.dataset.v;$("#customSize").value="";renderComposer();saveComposer()}};
-["#customSize","#name","#format","#moderation","#background"].forEach(id=>$(id).addEventListener("input",()=>{saveComposer();if(id==="#customSize")renderComposer()}));
+["#customSize","#name","#format","#moderation","#background","#optimize"].forEach(id=>$(id).addEventListener("input",()=>{saveComposer();if(id==="#customSize")renderComposer()}));
 function autoGrow(){const p=$("#prompt");p.style.height="auto";p.style.height=Math.min(p.scrollHeight,innerHeight*.4)+"px"}
 $("#prompt").addEventListener("input",()=>{store("prompt",$("#prompt").value);autoGrow()});
 
 /* 预计花费：优先用自己同规格历史的平均，没有再用实测参考价 */
 const REF_COST={"2560x1440|high":0.06,"1440x2560|high":0.06,"3840x2160|high":0.22,"2160x3840|high":0.22};
+/* Seedream 按张定价，尺寸定了价格就定了：直接算人民币 */
+function estCny(){
+  if(!isArk(st.model)||!CUR_SIZE)return null;
+  try{return ARK.cost(st.model,Array(st.n).fill(CUR_SIZE),st.refs.length,S,st.n)}catch(e){return null}
+}
 function estUsd(){
+  if(isArk(st.model)){const y=estCny();return y==null?null:{v:y/cnyRate(),cny:y,src:t("est.src.arkPrice")}}
   const hasRef=st.refs.length>0;
-  const same=HIST.filter(m=>m.params.size===CUR_SIZE&&m.params.quality===st.quality&&((m.refs||[]).length>0)===hasRef&&m.cost_usd);
+  const same=HIST.filter(m=>m.currency!=="CNY"&&m.params.size===CUR_SIZE&&m.params.quality===st.quality&&((m.refs||[]).length>0)===hasRef&&m.cost_usd);
   if(same.length)return{v:same.reduce((a,m)=>a+m.cost_usd/(m.files.length||1),0)/same.length*st.n,src:t("est.src.hist",{n:same.length})};
   const r=REF_COST[`${CUR_SIZE}|${st.quality}`];
   return r?{v:r*st.n,src:t("est.src.ref")}:null;
 }
-function estText(){const e=estUsd();return e?`<span title="${esc(e.src)}">${t("est",{v:usd(e.v)})} ${fx(e.v)}</span>`:`<span title="${esc(t("est.tip"))}">${t("est.none")}</span>`}
+function estText(){const e=estUsd();if(e&&e.cny!=null)return`<span title="${esc(e.src)}">${t("est",{v:cny(e.cny)})}</span>`;
+  return e?`<span title="${esc(e.src)}">${t("est",{v:usd(e.v)})} ${fx(e.v)}</span>`:`<span title="${esc(t("est.tip"))}">${t("est.none")}</span>`}
 
 /* ---------- 参考图 ---------- */
 function readFile(f){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve({name:f.name,data:r.result});r.onerror=()=>reject(r.error);r.readAsDataURL(f)})}
-const MAX_REFS=16;
+const maxRefs=()=>isArk(st.model)?ARK.spec(st.model).refs:16;
 function appendRef(ref){
-  if(st.refs.length>=MAX_REFS)return false;
+  if(st.refs.length>=maxRefs())return false;
   st.refs.push(ref);drawRefs();return true;
 }
 async function addFiles(files){
@@ -645,7 +724,7 @@ async function addFiles(files){
   for(const f of Array.from(files)){
     if(!/^image\/(png|jpeg|webp)$/.test(f.type))continue;
     try{
-      if(st.refs.length>=MAX_REFS||!appendRef(await readFile(f))){toast(t("toast.maxRefs"));break}
+      if(st.refs.length>=maxRefs()||!appendRef(await readFile(f))){toast(t("toast.maxRefsN",{n:maxRefs()}));break}
     }catch{toast(t("err.request"));continue}
     added++;
   }
@@ -673,14 +752,17 @@ async function go(){
   const prompt=$("#prompt").value.trim();
   if(!prompt){$("#err").textContent=t("err.noPrompt");return}
   if(st.mask&&!st.refs.length){$("#err").textContent=t("err.maskNeedsRef");return}
+  if(isArk(st.model)&&st.mask){$("#err").textContent=t("ark.noMask");return}
+  if(st.refs.length>maxRefs()){$("#err").textContent=t("toast.maxRefsN",{n:maxRefs()});return}
   const e=estUsd(), lim=+S.confirm_over_usd||0;
-  if(lim&&e&&e.v>lim&&!confirm(t("confirm.cost",{v:money(e.v),lim:usd(lim)})))return;
+  if(lim&&e&&e.v>lim&&!confirm(t("confirm.cost",{v:e.cny!=null?cny(e.cny):money(e.v),lim:usd(lim)})))return;
   st.busy=true;$("#err").textContent="";$("#go").disabled=true;$("#go").innerHTML=`<span class="spin w"></span>`;
   try{
     const r=await api("/api/generate",{prompt,size:sizeText(),quality:st.quality,model:st.model,n:st.n,format:$("#format").value,
-      moderation:$("#moderation").value,background:$("#background").value,name:$("#name").value.trim()||"img",refs:st.refs,mask:st.mask});
+      moderation:$("#moderation").value,background:$("#background").value,optimize:$("#optimize").value,
+      name:$("#name").value.trim()||"img",refs:st.refs,mask:isArk(st.model)?null:st.mask});
     if(r.error){$("#err").textContent=r.error}
-    else{toast(t("toast.done",{v:money(r.cost_usd)}));if(S.clear_after_submit){$("#prompt").value="";store("prompt","");autoGrow()}
+    else{toast(t("toast.done",{v:moneyOf(r)}));if(r.partial_error)$("#err").textContent=r.partial_error;if(S.clear_after_submit){$("#prompt").value="";store("prompt","");autoGrow()}
       await loadHistory(r.time);poll(true)}
   }catch(err){$("#err").textContent=t("err.request")+err}
   finally{st.busy=false;$("#go").disabled=false;$("#go").innerHTML=`<svg class="ic"><use href="#i-send"/></svg>`}
@@ -723,7 +805,7 @@ const tfmt=x=>`${x.slice(4,6)}-${x.slice(6,8)} ${x.slice(9,11)}:${x.slice(11,13)
 function drawGallery(flashTime){
   drawFilters();
   const q=$("#q").value.trim().toLowerCase();
-  const match=m=>!q||(m.params.prompt+" "+(m.id||"")+" "+m.params.size+" "+m.params.quality).toLowerCase().includes(q);
+  const match=m=>!q||(m.params.prompt+" "+(m.id||"")+" "+m.params.size+" "+(m.params.quality||"")+" "+mlabel(m.params.model)).toLowerCase().includes(q);
   let list=HIST.filter(m=>(F.status==="all"||m.status===F.status)&&(!F.fav||m.fav)&&match(m));
   const runs=(F.status==="all"||F.status==="running")&&!F.fav?RUNNING.filter(j=>!q||j.prompt.toLowerCase().includes(q)):[];
   if(F.status==="running")list=[];
@@ -738,18 +820,18 @@ function drawGallery(flashTime){
       <div class="imgs"><div style="text-align:center"><span class="spin" style="width:28px;height:28px;border-width:3px;display:inline-block"></span><div class="sec">${j.elapsed}s</div></div>
         <div class="badges"><span class="badge">${ratioOf(j.size)}</span><span class="badge">${j.size.replace("x","×")}</span></div></div>
       <div class="body"><div class="p">${esc(j.prompt)}</div>
-        <div class="tags"><span class="tag cost">${(j.source==="agent"||j.source==="对话")?t("running.agent",{name:agent}):t("running.web")}</span><span class="tag">${j.quality}</span>${j.refs?`<span class="tag">${t("tag.refs",{n:j.refs})}</span>`:""}<span class="tag">${esc(j.name)}</span></div></div></div>`).join("");
+        <div class="tags"><span class="tag cost">${(j.source==="agent"||j.source==="对话")?t("running.agent",{name:agent}):t("running.web")}</span>${j.quality?`<span class="tag">${j.quality}</span>`:`<span class="tag">${esc(mlabel(j.model))}</span>`}${j.refs?`<span class="tag">${t("tag.refs",{n:j.refs})}</span>`:""}<span class="tag">${esc(j.name)}</span></div></div></div>`).join("");
   const cardHtml=list.map(m=>{
     const i=HIST.indexOf(m), fail=m.status==="failed";
     const badges=`<div class="badges"><span class="badge">${ratioOf(m.params.size)}</span><span class="badge">${m.params.size.replace("x","×")}</span></div>`;
     const img=fail?`<div class="imgs">✕${badges}</div>`
-      :`<div class="imgs" data-open="1"><img loading="lazy" src="${fileUrl(m.files[0])}">${badges}
+      :`<div class="imgs" data-open="1">${thumbImg(m.files[0],'loading="lazy"')}${badges}
         ${m.files.length>1?`<span class="badge count">${t("badge.count",{n:m.files.length})}</span>`:""}</div>`;
     return `<div class="card ${fail?"failed":""} ${m.time===flashTime?"new":""}" data-i="${i}">${img}
       <div class="body"><div class="p">${esc(m.params.prompt)}</div>
         ${fail?`<div class="errtxt">${esc(m.error||t("fail"))}</div>`:""}
-        <div class="tags">${fail?`<span class="tag fail">${t("fail")}</span>${m.charged?`<span class="tag cost">${t("tag.charged",{v:m.cost_usd?usd(m.cost_usd):"?"})}</span>`:""}`:`<span class="tag cost">${usd(m.cost_usd)}</span>`}
-          <span class="tag">${m.params.quality}</span><span class="tag">${m.params.model.replace("gpt-image-","")}</span>
+        <div class="tags">${fail?`<span class="tag fail">${t("fail")}</span>${m.charged?`<span class="tag cost">${t("tag.charged",{v:(m.currency==="CNY"?m.cost_cny:m.cost_usd)?costOf(m):"?"})}</span>`:""}`:`<span class="tag cost">${costOf(m)}</span>`}
+          ${m.params.quality?`<span class="tag">${m.params.quality}</span>`:""}<span class="tag">${esc(mlabel(m.params.model))}</span>
           ${(m.refs||[]).length?`<span class="tag">${t("tag.refs",{n:m.refs.length})}</span>`:""}</div>
         <div class="acts"><span class="t">${tfmt(m.time)}${m.seconds?` · ${Math.round(m.seconds)}s`:""}</span>
           ${fail?"":`<button title="${esc(t(m.fav?"title.unfav":"title.fav"))}" data-act="fav" class="${m.fav?"fav-on":""}">${ico("i-star")}</button>`}
@@ -774,7 +856,7 @@ $("#gallery").onclick=async e=>{
 };
 function reuse(m){
   $("#prompt").value=m.params.prompt;store("prompt",m.params.prompt);autoGrow();
-  st.quality=m.params.quality;st.model=m.params.model;st.n=m.params.n||1;$("#customSize").value=m.params.size;
+  if(m.params.quality)st.quality=m.params.quality;st.model=m.params.model;st.n=m.params.n||1;$("#customSize").value=m.params.size;
   renderComposer();saveComposer();closeLb();$("#prompt").focus();toast(t("toast.reused"));
 }
 
@@ -786,11 +868,11 @@ function stepLb(d){const m=VIEW[LB.i];if(m.files.length>1&&LB.f+d>=0&&LB.f+d<m.f
 function drawLb(){
   const m=VIEW[LB.i],f=m.files[LB.f];
   $("#lbImg").src=fileUrl(f);zoomReset();
-  $("#lbThumbs").innerHTML=m.files.length>1?m.files.map((x,j)=>`<img src="${fileUrl(x)}" data-j="${j}" class="${j===LB.f?"on":""}">`).join(""):"";
+  $("#lbThumbs").innerHTML=m.files.length>1?m.files.map((x,j)=>thumbImg(x,`data-j="${j}" class="${j===LB.f?"on":""}"`)).join(""):"";
   const u=m.usage||{};
   $("#lbInfo").innerHTML=`<div class="kv">
-      <span>${t("lb.cost")}</span><b style="color:var(--accent);font-weight:700">${usd(m.cost_usd)} ${fx(m.cost_usd)}${m.files.length>1?t("lb.total",{n:m.files.length}):""}</b>
-      <span>${t("lb.size")}</span><b>${m.params.size}</b><span>${t("lb.quality")}</span><b>${m.params.quality}</b><span>${t("lb.model")}</span><b>${m.params.model}</b>
+      <span>${t("lb.cost")}</span><b style="color:var(--accent);font-weight:700">${m.currency==="CNY"?cny(m.cost_cny):`${usd(m.cost_usd)} ${fx(m.cost_usd)}`}${m.files.length>1?t("lb.total",{n:m.files.length}):""}</b>
+      <span>${t("lb.size")}</span><b>${m.params.size}</b>${m.params.quality?`<span>${t("lb.quality")}</span><b>${m.params.quality}</b>`:""}<span>${t("lb.model")}</span><b>${esc(m.params.model)}</b>
       <span>${t("lb.time")}</span><b>${t("lb.sec",{n:m.seconds})}</b><span>${t("lb.refs")}</span><b>${t("lb.refsN",{n:(m.refs||[]).length})}</b>
       <span>Token</span><b>${t("lb.tokens",{i:u.input_tokens??"—",o:u.output_tokens??"—"})}</b>
       <span>${t("lb.when")}</span><b>${m.time.replace(/(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/,"$1-$2-$3 $4:$5:$6")}</b>
@@ -895,14 +977,18 @@ async function poll(once){
     const sp=s.spend,b=s.balance;
     const wallet=`<svg class="ic" style="width:15px;height:15px;color:var(--muted)"><use href="#i-wallet"/></svg>`;
     $("#balPill").className="pill click"+(b.set&&b.low?" low":"");
-    $("#balPill").innerHTML=b.set?`${wallet}<span class="muted">${t("bal.label")}</span><b>${usd(b.remaining)}</b><span class="muted">${fx(b.remaining)}</span>${b.low?`<span style="color:var(--warn)">${t("bal.low")}</span>`:""}`
-      :`${wallet}<span class="muted">${t("bal.unset")}</span>`;
-    $("#spendPill").innerHTML=`<span class="muted">${t("spend.today")}</span><b>${usd(sp.today)}</b><span class="muted">${t("spend.times",{n:sp.count_today})}</span><span class="sep"></span><span class="muted">${t("spend.month")}</span><b>${usd(sp.month)}</b>`;
+    ARK_BAL=s.ark_balance||{set:false};
+    const ab=ARK_BAL, arkPart=ab.set?`<span class="sep"></span><span class="muted">${t("arkbal.label")}</span><b${ab.low?' style="color:var(--warn)"':""}>${cny(ab.remaining)}</b>`:"";
+    $("#balPill").className="pill click"+((b.set&&b.low)||(ab.set&&ab.low)?" low":"");
+    $("#balPill").innerHTML=(b.set?`${wallet}<span class="muted">${t("bal.label")}</span><b>${usd(b.remaining)}</b><span class="muted">${fx(b.remaining)}</span>${b.low?`<span style="color:var(--warn)">${t("bal.low")}</span>`:""}`
+      :ab.set?`${wallet}`:`${wallet}<span class="muted">${t("bal.unset")}</span>`)+(ab.set&&!b.set?arkPart.replace('<span class="sep"></span>',""):arkPart);
+    const both=(u,y)=>y?(u?`${usd(u)} + ${cny(y)}`:cny(y)):usd(u);
+    $("#spendPill").innerHTML=`<span class="muted">${t("spend.today")}</span><b>${both(sp.today,sp.cny_today)}</b><span class="muted">${t("spend.times",{n:sp.count_today})}</span><span class="sep"></span><span class="muted">${t("spend.month")}</span><b>${both(sp.month,sp.cny_month)}</b>`;
     const runKey=r=>r.map(j=>j.started).join(",");
     const runChanged=runKey(s.running)!==runKey(RUNNING);
     RUNNING=s.running;
     if(lastSig!==null&&s.sig!==lastSig&&!st.busy){const old=HIST[0]?.time;await loadHistory();const n=HIST[0];
-      if(n&&n.time!==old){drawGallery(n.time);toast(n.status==="failed"?t("toast.newFail"):t("toast.newImg",{v:money(n.cost_usd)}))}}
+      if(n&&n.time!==old){drawGallery(n.time);toast(n.status==="failed"?t("toast.newFail"):t("toast.newImg",{v:moneyOf(n)}))}}
     else if(runChanged)drawGallery();
     else $$(".card.running .sec").forEach((e,i)=>{if(RUNNING[i])e.textContent=RUNNING[i].elapsed+"s"});
     lastSig=s.sig;
@@ -943,15 +1029,21 @@ function fillSettings(){
   $("#keyHint").textContent=S.api_key_masked?t(MODE==="browser"?"keyHint.browser":"keyHint.local",{src})
     :t(MODE==="browser"?"keyHint.noneBrowser":"keyHint.none");
   $("#s_agent_name").value=S.agent_name||"";
+  $("#s_ark_api_url").value=S.ark_api_url||"";
+  $("#s_ark_api_key").value="";$("#s_ark_api_key").placeholder=S.ark_api_key_masked?t("key.current",{k:S.ark_api_key_masked}):t("arkapi.key.ph");
+  $("#arkKeyHint").textContent=S.ark_api_key_masked?t(MODE==="browser"?"arkKeyHint.browser":"arkKeyHint.local",{src:MODE==="browser"?t("be.keySrc"):S.ark_key_source})
+    :t("arkKeyHint.none");
+  $("#s_ark_watermark").classList.toggle("on",!!S.ark_watermark);
+  $("#s_ark_low_balance_warn").value=S.ark_low_balance_warn??5;$("#s_ark_balance").value="";
   $("#s_admin_key").value="";$("#s_admin_key").placeholder=S.admin_key_masked?t("key.current",{k:S.admin_key_masked}):t("admin.ph");
   $("#s_clear_after_submit").classList.toggle("on",!!S.clear_after_submit);
   for(const k of ["text_in","image_in","image_out"])$("#r_"+k).value=S.rates[k];
   $("#r_per_image").value=+S.rates.per_image?S.rates.per_image:"";
   $("#s_balance").value="";
   drawBalBox();
-  const imgs=HIST.reduce((a,m)=>a+m.files.length,0),tot=HIST.reduce((a,m)=>a+(m.cost_usd||0),0);
+  const imgs=HIST.reduce((a,m)=>a+m.files.length,0),tot=HIST.reduce((a,m)=>a+(m.currency==="CNY"?0:(m.cost_usd||0)),0),totY=HIST.reduce((a,m)=>a+(m.currency==="CNY"?(m.cost_cny||0):0),0);
   $("#dataBox").innerHTML=`<div><small>${t("data.records")}</small><b>${t("data.groups",{n:HIST.length})}</b></div>
-    <div><small>${t("data.images")}</small><b>${t("data.imagesN",{n:imgs})}</b></div><div><small>${t("data.total")}</small><b>${usd(tot)}</b></div>`;
+    <div><small>${t("data.images")}</small><b>${t("data.imagesN",{n:imgs})}</b></div><div><small>${t("data.total")}</small><b>${usd(tot)}${totY?` + ${cny(totY)}`:""}</b></div>`;
   if(MODE==="browser"){
     const mb=S.storage_bytes!=null?`${(S.storage_bytes/1048576).toFixed(1)} MB`:"—";
     $("#dataBox").innerHTML+=`<div style="grid-column:1/-1"><small>${t("data.storage")}</small><b style="font-size:15px">${mb}</b></div>`;
@@ -964,7 +1056,15 @@ function fillSettings(){
     +kv("about.config",esc(S.config_file))+kv("about.outDir",esc(S.out_dir))+kv("about.start",t("about.startVal"));
 }
 function agoText(ts){const min=Math.round((Date.now()/1000-ts)/60);return min<1?t("time.justNow"):min<60?t("time.minAgo",{n:min}):min<1440?t("time.hourAgo",{n:Math.round(min/60)}):t("time.dayAgo",{n:Math.round(min/1440)})}
+function drawArkBalBox(){
+  const b=ARK_BAL||{};
+  if(!b.set){$("#arkBalBox").innerHTML=`<div style="grid-column:1/-1" class="hint">${t("arkbal.notCal")}</div>`;return}
+  $("#arkBalBox").innerHTML=`<div><small>${t("bal.remaining")}</small><b style="color:${b.low?"var(--warn)":"var(--text)"}">${cny(b.remaining)}</b></div>
+    <div><small>${t("bal.atCal")}</small><b>${cny(b.amount)}</b><small>${new Date(b.at*1000).toLocaleString(LANG==="zh"?"zh-CN":LANG)}</small></div>
+    <div><small>${t("bal.spentAfter")}</small><b>${cny(b.spent)}</b><small>${t("bal.srcLocal")}</small></div>`;
+}
 function drawBalBox(){
+  drawArkBalBox();
   const b=BAL||{};
   if(!b.set){$("#balBox").innerHTML=`<div style="grid-column:1/-1" class="hint">${t("bal.notCal")}</div>`;return}
   if(b.source==="relay"){
@@ -978,7 +1078,7 @@ function drawBalBox(){
     <div><small>${t("bal.spentAfter")}</small><b>${usd(b.spent)}</b><small>${t(b.source==="admin"?"bal.srcAdmin":"bal.srcLocal")}</small></div>
     ${b.error?`<div style="grid-column:1/-1;color:var(--warn);font-size:12px">${esc(b.error)}</div>`:""}`;
 }
-$("#s_clear_after_submit").onclick=$("#s_minimal_params").onclick=e=>e.currentTarget.classList.toggle("on");
+$("#s_clear_after_submit").onclick=$("#s_minimal_params").onclick=$("#s_ark_watermark").onclick=e=>e.currentTarget.classList.toggle("on");
 function collect(){
   const num=id=>{const v=$(id).value;return v===""?null:+v};
   const fxCode=$("#s_fx_code").value, fxRate=num("#s_fx_rate");
@@ -987,10 +1087,12 @@ function collect(){
     fx_code:fxCode,fx_rate:fxRate,low_balance_warn:num("#s_low_balance_warn"),timeout:num("#s_timeout"),confirm_over_usd:num("#s_confirm_over_usd"),
     clear_after_submit:$("#s_clear_after_submit").classList.contains("on"),agent_name:$("#s_agent_name").value.trim(),
     minimal_params:$("#s_minimal_params").classList.contains("on"),balance_source:$("#s_balance_source").value,
+    ark_api_url:$("#s_ark_api_url").value.trim(),ark_watermark:$("#s_ark_watermark").classList.contains("on"),ark_low_balance_warn:num("#s_ark_low_balance_warn"),
     rates:{text_in:num("#r_text_in"),image_in:num("#r_image_in"),image_out:num("#r_image_out"),per_image:num("#r_per_image")||0}};
   if(fxCode==="CNY"&&fxRate)b.usd_to_cny=fxRate;  // 兼容老字段（命令行脚本用它显示人民币）
   if($("#s_api_key").value.trim())b.api_key=$("#s_api_key").value.trim();
   if($("#s_admin_key").value.trim())b.admin_key=$("#s_admin_key").value.trim();
+  if($("#s_ark_api_key").value.trim())b.ark_api_key=$("#s_ark_api_key").value.trim();
   return b;
 }
 $("#s_fx_code").onchange=()=>{const c=$("#s_fx_code").value;const d=Object.values(FX_DEFAULT).find(x=>x[0]===c);
@@ -1012,6 +1114,23 @@ $("#topupBtn").onclick=async()=>{
   const r=await api("/api/settings",{topup_amount:v});
   if(r.error){toast(r.error);return}S=r;$("#s_topup").value="";await poll(true);fillSettings();toast(t("toast.topupDone",{v:usd(v)}));
 };
+$("#arkCalBtn").onclick=async()=>{
+  const v=$("#s_ark_balance").value;if(v===""){toast(t("toast.fillBal"));return}
+  const r=await api("/api/settings",{...collect(),ark_balance_amount:+v});
+  if(r.error){toast(r.error);return}S=r;await poll(true);fillSettings();toast(t("toast.calibrated"));
+};
+$("#arkTopupBtn").onclick=async()=>{
+  const v=+$("#s_ark_topup").value;if(!v||v<=0){toast(t("toast.fillTopup"));return}
+  if(!ARK_BAL.set){toast(t("toast.needCal"));return}
+  const r=await api("/api/settings",{ark_topup_amount:v});
+  if(r.error){toast(r.error);return}S=r;$("#s_ark_topup").value="";await poll(true);fillSettings();toast(t("toast.topupDone",{v:cny(v)}));
+};
+$("#testArkBtn").onclick=async()=>{
+  $("#testArkMsg").className="msg";$("#testArkMsg").textContent=t("testing");
+  const model=isArk($("#s_model").value)?$("#s_model").value:ARK.IDS[0];
+  const r=await api("/api/test",{model,ark_api_url:$("#s_ark_api_url").value.trim(),ark_api_key:$("#s_ark_api_key").value.trim(),proxy:$("#s_proxy").value.trim()});
+  $("#testArkMsg").className="msg "+(r.ok?"ok":"bad");$("#testArkMsg").textContent=r.msg;
+};
 $("#shutBtn").onclick=async()=>{
   if(!confirm(t("confirm.shutdown")))return;
   try{await api("/api/shutdown",{})}catch(e){}
@@ -1019,7 +1138,8 @@ $("#shutBtn").onclick=async()=>{
 };
 $("#testBtn").onclick=async()=>{
   $("#testMsg").className="msg";$("#testMsg").textContent=t("testing");
-  const r=await api("/api/test",{api_url:$("#s_api_url").value.trim(),proxy:$("#s_proxy").value.trim(),api_key:$("#s_api_key").value.trim(),model:$("#s_model").value});
+  const model=isArk($("#s_model").value)?MODELS[0][0]:$("#s_model").value;
+  const r=await api("/api/test",{api_url:$("#s_api_url").value.trim(),proxy:$("#s_proxy").value.trim(),api_key:$("#s_api_key").value.trim(),model});
   $("#testMsg").className="msg "+(r.ok?"ok":"bad");$("#testMsg").textContent=r.msg;
 };
 
@@ -1031,7 +1151,7 @@ const studioReady = (async()=>{
   S=await api("/api/settings");
   restoreComposer();renderComposer();drawRefs();
   await loadHistory();poll();
-  if(MODE==="browser"&&!S.api_key_masked){openSettings("api");toast(t("toast.needKey"))}
+  if(MODE==="browser"&&!S.api_key_masked&&!S.ark_api_key_masked){openSettings("api");toast(t("toast.needKey"))}
 })();
 </script>
 <script src="reference-picker.js"></script>
