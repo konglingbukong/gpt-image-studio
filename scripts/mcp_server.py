@@ -26,36 +26,48 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gen  # noqa: E402
 import official_balance  # noqa: E402
+import providers  # noqa: E402
 
-SERVER_INFO = {"name": "gpt-image", "version": "0.6.0"}
+SERVER_INFO = {"name": "gpt-image", "version": "0.7.0"}
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
 TOOLS = [
     {
         "name": "generate_image",
         "description": (
-            "Generate an image with OpenAI GPT Image using the user's own API key; saves it locally and returns the file paths and cost. "
-            "Without a requested spec use 2K 16:9 + high (about $0.06). 4K, xhigh, max or several images cost more — tell the user the rough cost first. "
+            "Generate an image with OpenAI GPT Image, or ByteDance Seedream on Volcano Engine Ark (pick a doubao-seedream-… model), "
+            "using the user's own API keys; saves it locally and returns the file paths and cost. "
+            "Without a requested spec use 2K 16:9 + high (GPT, about $0.06). 4K, xhigh, max or several images cost more — tell the user the rough cost first. "
+            "Seedream bills per image in CNY (5.5: 2K ¥0.23, 4K ¥0.52, +¥0.05 per reference image); it has no quality setting and no mask, "
+            "takes up to 10 reference images, and only Seedream 5.5 does 4K or transparent backgrounds. "
             "Always tell the user what each run cost."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "prompt (positive description of the image)"},
-                "size": {"type": "string", "description": "e.g. \"2K 16:9\", \"4K 9:16\", \"1K 1:1\", \"2560x1440\" or \"auto\"", "default": "2K 16:9"},
-                "quality": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max", "auto"], "default": "high"},
+                "size": {"type": "string", "description": "e.g. \"2K 16:9\", \"4K 9:16\", \"1K 1:1\", \"2560x1440\" or \"auto\"; Seedream also has \"1.5K\"", "default": "2K 16:9"},
+                "quality": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max", "auto"], "default": "high",
+                            "description": "GPT only; ignored for Seedream"},
                 "model": {
                     "type": "string",
                     "enum": [
                         "gpt-image-2.6-sunburst", "gpt-image-2.6-flare",
                         "gpt-image-2.5-sunburst", "gpt-image-2.5-flare",
                         "gpt-image-2", "gpt-image-2-2026-04-21",
+                        "doubao-seedream-5-5-261028", "doubao-seedream-5-0-pro-260628",
+                        "doubao-seedream-5-0-flash-260915", "doubao-seedream-4-0-20260415",
                     ],
+                    "description": "gpt-image-… = OpenAI; doubao-seedream-… = Seedream on Volcano Engine Ark (5.5 newest, up to 4K)",
                     "default": "gpt-image-2.6-sunburst",
                 },
                 "n": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1, "description": "number of images"},
-                "reference_images": {"type": "array", "items": {"type": "string"}, "description": "absolute local paths of reference images, up to 16"},
-                "mask": {"type": "string", "description": "absolute path of a mask PNG (transparent = repaint); requires reference images"},
+                "reference_images": {"type": "array", "items": {"type": "string"}, "description": "absolute local paths of reference images, up to 16 (Seedream: 10)"},
+                "mask": {"type": "string", "description": "GPT only: absolute path of a mask PNG (transparent = repaint); requires reference images"},
+                "background": {"type": "string", "enum": ["auto", "opaque", "transparent"], "default": "auto",
+                               "description": "transparent: GPT, or Seedream 5.5"},
+                "optimize": {"type": "string", "enum": ["standard", "fast"],
+                             "description": "Seedream only: how Volcano Engine rewrites the prompt (fast: 5.0 Pro / 4.0 only)"},
                 "name": {"type": "string", "description": "short file name prefix", "default": "img"},
                 "moderation": {"type": "string", "enum": ["auto", "low"], "default": "auto"},
             },
@@ -107,6 +119,10 @@ def tool_generate(a):
             args += ["--ref", r]
         if a.get("mask"):
             args += ["--mask", a["mask"]]
+        if a.get("background") and a["background"] != "auto":
+            args += ["--background", a["background"]]
+        if a.get("optimize"):
+            args += ["--optimize", a["optimize"]]
         cfg = gen.load_config()
         code, out = run_gen(args, int(cfg.get("timeout", 900)) + 60)
         return out or gen.tr("no_output"), code != 0
@@ -121,6 +137,11 @@ def tool_generate(a):
 
 def tool_check():
     code, out = run_gen(["--check"], 90)
+    cfg = gen.load_config()
+    # also check Seedream (Volcano Engine Ark) when its key is set up and the default model is a GPT one
+    if (os.environ.get("ARK_API_KEY") or cfg.get("ark_api_key")) and not providers.is_ark(cfg.get("model", "")):
+        code2, out2 = run_gen(["--check", "--model", providers.ARK_MODEL_IDS[0]], 90)
+        return f"{out}\nSeedream: {out2}", code != 0 or code2 != 0
     return out, code != 0
 
 
@@ -128,9 +149,21 @@ def tool_spending():
     cfg = gen.load_config()
     out_dir = Path(cfg.get("out_dir") or str(Path.home() / "Pictures" / "gpt-image"))
     s = gen.spend_summary(out_dir)
-    lines = [gen.tr("sp_today", c=gen.fmt_cost(s["today"], cfg), n=s["count_today"]),
-             gen.tr("sp_month", c=gen.fmt_cost(s["month"], cfg)),
-             gen.tr("sp_all", c=gen.fmt_cost(s["all"], cfg))]
+    lines = [gen.tr("sp_today", c=gen.fmt_spend(s["today"], s["cny_today"], cfg), n=s["count_today"]),
+             gen.tr("sp_month", c=gen.fmt_spend(s["month"], s["cny_month"], cfg)),
+             gen.tr("sp_all", c=gen.fmt_spend(s["all"], s["cny_all"], cfg))]
+    ab = cfg.get("ark_balance") or {}
+    if ab.get("amount") is not None:
+        since = datetime.fromtimestamp(ab.get("at") or time.time()).strftime("%Y%m%d-%H%M%S")
+        spent_cny = 0.0
+        for f in out_dir.glob("*.json"):
+            try:
+                m = json.loads(f.read_text(encoding="utf-8-sig"))
+            except Exception:
+                continue
+            if m.get("time", "") >= since and m.get("currency") == "CNY":
+                spent_cny += m.get("cost_cny") or 0
+        lines.append(gen.tr("sp_ark_bal", c=gen.fmt_cny(float(ab["amount"]) - spent_cny), amt=float(ab["amount"]), spent=spent_cny))
     src = cfg.get("balance_source") or "auto"
     if src == "relay" or (src == "auto" and "api.openai.com" not in gen.API):
         try:
@@ -149,7 +182,7 @@ def tool_spending():
                 m = json.loads(f.read_text(encoding="utf-8-sig"))
             except Exception:
                 continue
-            if m.get("time", "") >= since:
+            if m.get("time", "") >= since and m.get("currency") != "CNY":
                 spent += m.get("cost_usd") or 0
         lines.append(gen.tr("sp_bal", c=gen.fmt_cost(float(b["amount"]) - spent, cfg), amt=float(b["amount"]), spent=spent))
     else:

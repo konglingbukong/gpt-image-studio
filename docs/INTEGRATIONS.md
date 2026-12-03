@@ -47,6 +47,10 @@ Prints **exactly one JSON line** to stdout, success or failure. Exit code is 0 o
  "size": "1440x2560", "quality": "high", "model": "gpt-image-2.5-sunburst", "seconds": 54.6,
  "cost_usd": 0.0564, "fx": "$0.0564 (≈ ¥0.40)", "today_usd": 0.2256, "month_usd": 1.86,
  "record": "/abs/path/20261010-173542_name.json"}
+// generate succeeded with a Seedream model: cost is in CNY, cost_usd is null
+{"ok": true, "action": "generate", "files": ["..."], "size": "2160x3840", "quality": null,
+ "model": "doubao-seedream-5-5-261028", "provider": "ark", "currency": "CNY",
+ "cost_usd": null, "cost_cny": 0.52, "today_usd": 0.2256, "month_usd": 1.86, "today_cny": 0.52, "month_cny": 0.52, ...}
 // --check
 {"ok": true, "action": "check", "model": "gpt-image-2.5-sunburst", "listed": true}   // listed=false: reachable, but the model isn't in the service's model list (common with relays)
 // --dry-run
@@ -61,7 +65,7 @@ Fields are only ever **added**, never removed or renamed.
 
 | Tool | Arguments | Returns |
 |---|---|---|
-| `generate_image` | `prompt` (required), `size`, `quality`, `model`, `n`, `reference_images[]`, `mask`, `name`, `moderation` | text: saved paths, cost, today / month totals; `isError: true` on failure |
+| `generate_image` | `prompt` (required), `size`, `quality`, `model`, `n`, `reference_images[]`, `mask`, `name`, `moderation`, `background`, `optimize` (Seedream) | text: saved paths, cost, today / month totals; `isError: true` on failure |
 | `check_connection` | none | text |
 | `get_spending` | none | text: today / month / total spending and the estimated balance |
 | `sync_balance` | `{}` to start, then `amount_usd`, `billing_url`, `organization_id`, `observed_at` together | JSON in a text content block. First returns `needs_browser` with the official URLs. A successful write returns `synced`, the amount and the observation time in UTC. |
@@ -76,7 +80,7 @@ Everything listens on `127.0.0.1:8765` only. Requests with an `Origin` header ar
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/generate` | body `{prompt, size, quality, model, n, format, moderation, name, refs:[{name,data(dataURL)}], mask}`; returns the record or `{error}` |
+| POST | `/api/generate` | body `{prompt, size, quality, model, n, format, moderation, background, optimize, name, refs:[{name,data(dataURL)}], mask}`; returns the record or `{error}`. Seedream records carry `provider: "ark"`, `currency: "CNY"`, `cost_cny` and `cost_usd: 0` |
 | GET | `/api/history` | all records, newest first |
 | GET | `/api/status` | running jobs, spending totals, balance |
 | GET/POST | `/api/settings` | read / update settings |

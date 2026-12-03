@@ -21,6 +21,7 @@
 - **AI に「残高を同期して」と頼む。** MCP を設定し、AI が操作できるブラウザで OpenAI にログインしてください。AI が請求ページの API 利用残高と組織を確認し、ローカルのワークベンチに記録します。定期的な更新には[任意のブラウザ拡張機能](extension/README.md)も使えます。
 - **5 言語対応**：English・中文・日本語・한국어・Русский。ブラウザの言語に合わせて表示され、ページ上で切り替えもできます。
 - **中継サービス対応**：one-api、new-api などの OpenAI 互換中継サービスに対応。画像 URL の応答、枚数課金、中継サービスの実残高の取得もできます（下の「中継サービス」を参照）。
+- **ByteDance Seedream に公式対応**：Seedream 5.5 / 5.0 Pro / 5.0 Flash / 4.0 を Volcano Engine Ark（火山方舟）の公式 API で利用。中継サービスは不要です。同じモデルメニューに並び、5.5 は 4K・透過背景に対応、参照画像は最大 10 枚、料金は人民元で計算します（下の「Seedream」を参照）。
 - **依存関係なし**：Python 3.9 以上だけで動きます。`pip install` は不要です。
 
 ### v0.5.0 の衣装・ポーズ集
@@ -101,6 +102,18 @@ OpenAI に直接つなぐのではなく、中継サービス（one-api、new-ap
 - **接続テスト**：`GET /models` しか実装していない中継サービスでも使えます。
 
 コマンドラインでは `config.json` の `"api_url"`、`"api_key"`、`"model"`、`"minimal_params": true`、`"rates": {"per_image": 0.04}`、`"balance_source": "auto" | "relay" | "manual"` で設定します。
+
+## Seedream（ByteDance、Volcano Engine Ark）
+
+Seedream モデルは GPT Image と同じモデルメニューに並びます。選ぶとリクエストは専用のキーで Volcano Engine Ark（火山方舟）の公式 API に直接送られ、中継サービスは通りません。
+
+- **準備**：Volcano Engine Ark のコンソールで使う Seedream モデルを有効にし、チャージして API キーを作成します。キーは 設定 → API → **Seedream（Volcano Engine Ark）** に入力するか、環境変数 `ARK_API_KEY` に設定します。「**Seedream の接続テスト**」で無料で確認できます。
+- **モデル**：Seedream 5.5（最大 4K、透過背景）、5.0 Pro（最大 2K、顔の品質が最も高い）、5.0 Flash（最安）、4.0。サイズは 1K / 1.5K / 2K / 4K の段階で、縦横比は 16:1 まで自由。参照画像は最大 10 枚（4.0 は 14 枚）。
+- **料金**：Volcano Engine のアカウントから人民元で引き落とされ、1 枚あたり約 ¥0.12〜0.60（5.5 の 4K は ¥0.52）。USD の支出とは別に集計します。Ark のキーでは残高を取得できないため、設定 → 残高 → Volcano Engine で一度残高を入力し、チャージしたら記録してください。以降はこのツールの支出を差し引きます。
+- **GPT Image との違い**：品質の設定とマスクによる部分修正はありません（変更内容はプロンプトに書きます）。AI 透かしは既定でオフ。「プロンプト書き換え」でモデルがプロンプトを書き換える度合い（標準 / 高速）を選べます。
+- **海外アカウント（BytePlus ModelArk）**：Seedream の API URL を `https://ark.ap-southeast.bytepluses.com/api/v3` にし、モデル名は `dola-seedream-…` を使います。
+
+コマンドライン：`python scripts/gen.py --prompt-file p.txt --model doubao-seedream-5-5-261028 --size "4K 9:16"`。`config.json` の項目：`"ark_api_key"`、`"ark_api_url"`、`"ark_watermark"`、`"ark_optimize"`、`"ark_low_balance_warn"`、`"ark_prices"`。
 
 ## コマンドライン
 

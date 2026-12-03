@@ -73,6 +73,32 @@ MSG = {
     "sp_nobal":{"en": "Balance: not calibrated yet (set it once in the web workbench under Settings → Balance)",
                  "zh": "余额：还没校准（在网页工作台 设置 → 余额 里填一次）"},
     "no_tool": {"en": "Unknown tool: {name}", "zh": "没有这个工具：{name}"},
+    # Volcano Engine Ark (Seedream)
+    "no_ark_key": {
+        "en": "No Volcano Engine Ark API key found: add it in the web workbench under Settings → API (Seedream), put \"ark_api_key\" in config.json, or set the ARK_API_KEY environment variable",
+        "zh": "找不到火山方舟的 API Key：在网页工作台的 设置 → API 配置（Seedream）里填，或在 config.json 里写 \"ark_api_key\"，或设置环境变量 ARK_API_KEY"},
+    "ark_size_bad": {"en": "Can't read size {s!r}: use 2160x3840 or '2K 9:16' (tiers 1K / 1.5K / 2K / 4K)",
+                     "zh": "看不懂尺寸 {s!r}：用 2160x3840 或 '2K 9:16' 这种写法（档位有 1K / 1.5K / 2K / 4K）"},
+    "ark_tier_max": {"en": "{m} can't do {t}: its largest size is about 2K (4K needs Seedream 5.5)",
+                     "zh": "{m} 出不了 {t}：最大只到 2K 左右（4K 要用 Seedream 5.5）"},
+    "ark_ratio": {"en": "aspect ratio must be between 1:16 and 16:1", "zh": "长宽比要在 1:16 到 16:1 之间"},
+    "ark_size_invalid": {"en": "Size {s} doesn't work with {m}: {p}", "zh": "尺寸 {s} 不适用于 {m}：{p}"},
+    "ark_ref_big": {"en": "Reference image {p} is {mb} MB; Seedream accepts at most 30 MB per image",
+                    "zh": "参考图 {p} 有 {mb} MB，Seedream 每张最大 30 MB"},
+    "ark_refs_max": {"en": "{m} takes at most {n} reference images", "zh": "{m} 最多只能用 {n} 张参考图"},
+    "ark_no_transparent": {"en": "{m} can't make transparent backgrounds (only Seedream 5.5 can)",
+                           "zh": "{m} 不支持透明背景（只有 Seedream 5.5 可以）"},
+    "ark_no_mask": {"en": "Seedream has no mask inpainting. Describe the change in the prompt instead (you can draw marks on the reference image to point at the area)",
+                    "zh": "Seedream 没有遮罩局部重绘。请在提示词里描述要改的地方（可以在参考图上画标记指出位置）"},
+    "ark_partial": {"en": "{ok} of {n} images done; the others failed: {e}", "zh": "{n} 张里成功 {ok} 张，其余失败：{e}"},
+    "cant_reach_ark": {
+        "en": "Can't reach Volcano Engine Ark: {e}\n(Check the network; the proxy in config.json is used for Ark too)",
+        "zh": "连不上火山方舟：{e}\n（检查网络；config.json 里的 proxy 对火山方舟也生效）"},
+    "hint_ark_sensitive": {"en": "\n(Volcano Engine's content review blocked this image; blocked images aren't charged. Rephrase the prompt or change the reference image and try again)",
+                           "zh": "\n（火山的内容审核拦下了这张图，被拦的图不收费。换个说法或换张参考图再试）"},
+    "done_ark": {"en": "Done in {s:.0f} s, size {size}, model {m}", "zh": "完成，用时 {s:.0f} 秒，尺寸 {size}，模型 {m}"},
+    "sp_ark_bal": {"en": "Volcano Engine balance (estimate): {c} (calibrated at ¥{amt:.2f}, this tool spent ¥{spent:.2f} since; the Volcano Engine console is authoritative)",
+                   "zh": "火山方舟余额（估算）：{c}（校准时 ¥{amt:.2f}，之后本工具花了 ¥{spent:.2f}；以火山引擎控制台为准）"},
 }
 
 LANG = "en"

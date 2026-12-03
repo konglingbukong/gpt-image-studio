@@ -18,11 +18,12 @@ from urllib.parse import unquote, urlparse
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 import gen  # noqa: E402
+import providers  # noqa: E402
 from reference_library import KINDS, MIME, ReferenceLibrary
 from reference_setup import ReferenceSetup
 
 PORT = int(os.environ.get("GPT_IMAGE_PORT") or 8765)  # override to run a second instance
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 CFG = {}
 OUT_DIR = Path()
 
@@ -53,15 +54,18 @@ def mask_key(k):
 def generate(body):
     """body is the JSON from the page. Returns (meta, None) or (None, error message)."""
     try:
-        key = gen.load_key(CFG)
         opener = gen.build_opener(CFG)
         prompt = (body.get("prompt") or "").strip()
         if not prompt:
             return None, gen.tr("empty_prompt")
+        model = body.get("model") or CFG.get("model", "gpt-image-2.6-sunburst")
+        if providers.is_ark(model):
+            return generate_ark(body, opener, prompt, model)
         size = gen.parse_size(body.get("size") or CFG.get("size", "2K 16:9"))
         fmt = body.get("format") or CFG.get("format", "png")
+        key = gen.load_key(CFG)
         params = {
-            "model": body.get("model") or CFG.get("model", "gpt-image-2.6-sunburst"),
+            "model": model,
             "prompt": prompt,
             "size": size,
             "quality": body.get("quality") or CFG.get("quality", "high"),
@@ -72,16 +76,8 @@ def generate(body):
             params["background"] = body["background"]
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         name = safe_name(body.get("name"))
-
-        # references / mask arrive as data URLs: save them to refs/ first (also keeps a copy), then upload
+        refs = save_refs(body, stamp, name)
         ref_dir = OUT_DIR / "refs"
-        refs = []
-        for i, r in enumerate(body.get("refs") or [], 1):
-            ref_dir.mkdir(parents=True, exist_ok=True)
-            ext = Path(r.get("name") or "ref.png").suffix or ".png"
-            p = ref_dir / f"{stamp}_{name}_ref{i}{ext}"
-            p.write_bytes(base64.b64decode(r["data"].split(",", 1)[1]))
-            refs.append(p)
         mask = None
         if body.get("mask"):
             ref_dir.mkdir(parents=True, exist_ok=True)
@@ -134,6 +130,34 @@ def generate(body):
         return None, str(e)
     except Exception as e:
         return None, f"{type(e).__name__}: {e}"
+
+
+def save_refs(body, stamp, name):
+    """References arrive as data URLs: save them to refs/ first (also keeps a copy), then upload."""
+    ref_dir = OUT_DIR / "refs"
+    refs = []
+    for i, r in enumerate(body.get("refs") or [], 1):
+        ref_dir.mkdir(parents=True, exist_ok=True)
+        ext = Path(r.get("name") or "ref.png").suffix or ".png"
+        p = ref_dir / f"{stamp}_{name}_ref{i}{ext}"
+        p.write_bytes(base64.b64decode(r["data"].split(",", 1)[1]))
+        refs.append(p)
+    return refs
+
+
+def generate_ark(body, opener, prompt, model):
+    """Seedream on Volcano Engine Ark: same flow as the command line (gen.run_ark)."""
+    if body.get("mask"):
+        return None, gen.tr("ark_no_mask")
+    params = gen.ark_params(model, prompt, body.get("size") or CFG.get("size", "2K 16:9"), body.get("n") or 1,
+                            body.get("format") or CFG.get("format", "png"), body.get("background"),
+                            body.get("optimize") or CFG.get("ark_optimize"))
+    gen.load_ark_key(CFG)  # fail early, before saving reference copies
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    name = safe_name(body.get("name"))
+    refs = save_refs(body, stamp, name)
+    meta = gen.run_ark(CFG, opener, params, refs, OUT_DIR, stamp, name, "web", int(CFG.get("timeout", 900)))
+    return meta, None
 
 
 # ---------------- records / status ----------------
@@ -210,7 +234,61 @@ def delete_record(rec_id):
         if fp.exists() and fp.resolve().parent == OUT_DIR.resolve():
             fp.replace(trash / fp.name)
     p.replace(trash / p.name)
+    for f in m.get("files", []):
+        drop_thumb(Path(f).name)
     return {"ok": True}
+
+
+# ---------------- thumbnails ----------------
+# The gallery shows small cards, but the images are up to 4K and 10+ MB each. The page makes a small copy the first time
+# it shows an image (the browser already has it decoded, so no image library is needed here) and stores it in .thumbs/.
+THUMB_EXTS = {"image/webp": ".webp", "image/jpeg": ".jpg", "image/png": ".png"}
+THUMB_MAX_BYTES = 2 * 1024 * 1024
+
+
+def thumb_dir():
+    return OUT_DIR / ".thumbs"
+
+
+def find_thumb(name):
+    for ext in THUMB_EXTS.values():
+        t = thumb_dir() / (name + ext)
+        if t.is_file():
+            return t
+    return None
+
+
+def image_in_out_dir(name):
+    """Path of an image directly inside OUT_DIR, or None (rejects anything with a folder part)."""
+    if not name or "/" in name or "\\" in name or name.startswith("."):
+        return None
+    p = (OUT_DIR / name).resolve()
+    return p if p.parent == OUT_DIR.resolve() and p.is_file() else None
+
+
+def save_thumb(body):
+    name, data = str(body.get("name") or ""), str(body.get("data") or "")
+    if not image_in_out_dir(name):
+        return {"error": gen.tr("not_found")}
+    head, _, b64 = data.partition(",")
+    mime = head[5:].split(";")[0] if head.startswith("data:") and head.endswith(";base64") else ""
+    if mime not in THUMB_EXTS:
+        return {"error": "bad thumbnail"}
+    raw = base64.b64decode(b64, validate=True)
+    if not raw or len(raw) > THUMB_MAX_BYTES:
+        return {"error": "bad thumbnail"}
+    thumb_dir().mkdir(exist_ok=True)
+    drop_thumb(name)
+    target = thumb_dir() / (name + THUMB_EXTS[mime])
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_bytes(raw)
+    tmp.replace(target)
+    return {"ok": True}
+
+
+def drop_thumb(name):
+    for ext in THUMB_EXTS.values():
+        (thumb_dir() / (name + ext)).unlink(missing_ok=True)
 
 
 # ---------------- balance ----------------
@@ -229,9 +307,34 @@ def local_spend_since(ts):
             m = json.loads(f.read_text(encoding="utf-8-sig"))
         except Exception:
             continue
-        if m.get("time", "") >= since:
+        if m.get("time", "") >= since and m.get("currency") != "CNY":
             total += m.get("cost_usd") or gen.calc_cost(m.get("usage"), CFG) or 0
     return total
+
+
+def local_spend_cny_since(ts):
+    since = datetime.fromtimestamp(ts).strftime("%Y%m%d-%H%M%S")
+    total = 0.0
+    for f in OUT_DIR.glob("*.json"):
+        try:
+            m = json.loads(f.read_text(encoding="utf-8-sig"))
+        except Exception:
+            continue
+        if m.get("time", "") >= since and m.get("currency") == "CNY":
+            total += m.get("cost_cny") or 0
+    return total
+
+
+def ark_balance():
+    """Volcano Engine balance in CNY: Ark API keys can't read the account balance, so it works like OpenAI's —
+    the amount the user calibrated (plus recorded top-ups) minus what this tool spent since."""
+    b = gen.read_config().get("ark_balance") or {}
+    if b.get("amount") is None:
+        return {"set": False, "configured": bool(os.environ.get("ARK_API_KEY") or CFG.get("ark_api_key"))}
+    spent = local_spend_cny_since(b.get("at") or time.time())
+    remaining = float(b["amount"]) - spent
+    return {"set": True, "configured": True, "amount": float(b["amount"]), "at": b.get("at"), "spent": round(spent, 4),
+            "remaining": round(remaining, 4), "low": remaining < float(CFG.get("ark_low_balance_warn", 5))}
 
 
 def admin_spend_since(ts, admin_key):
@@ -327,7 +430,8 @@ def balance_sync(body):
 
 SETTABLE = ["api_url", "proxy", "model", "size", "quality", "format", "moderation", "out_dir",
             "usd_to_cny", "low_balance_warn", "timeout", "rates", "clear_after_submit", "confirm_over_usd",
-            "agent_name", "allowed_origins", "fx_code", "fx_rate", "lang", "minimal_params", "balance_source"]
+            "agent_name", "allowed_origins", "fx_code", "fx_rate", "lang", "minimal_params", "balance_source",
+            "ark_api_url", "ark_watermark", "ark_optimize", "ark_low_balance_warn"]
 
 
 def settings_view():
@@ -341,6 +445,9 @@ def settings_view():
         "api_key_masked": mask_key(key),
         "key_source": gen.tr("src_env") if os.environ.get("OPENAI_API_KEY") else (gen.tr("src_cfg") if CFG.get("api_key") else (CFG.get("key_file") or "")),
         "admin_key_masked": mask_key(CFG.get("admin_key", "")),
+        "ark_api_key_masked": mask_key((os.environ.get("ARK_API_KEY") or CFG.get("ark_api_key") or "").strip()),
+        "ark_key_source": gen.tr("src_env") if os.environ.get("ARK_API_KEY") else (gen.tr("src_cfg") if CFG.get("ark_api_key") else ""),
+        "ark_balance": gen.read_config().get("ark_balance"),
         "balance": gen.read_config().get("balance"),
         "rates": {**gen.DEFAULT_RATES, "per_image": 0, **(CFG.get("rates") or {})},
         "out_dir": str(OUT_DIR), "version": VERSION,
@@ -375,6 +482,20 @@ def save_settings(body):
                 write_key_file(cfg["key_file"], body["api_key"].strip())
             else:
                 cfg["api_key"] = body["api_key"].strip()
+        if body.get("ark_api_key"):
+            cfg["ark_api_key"] = body["ark_api_key"].strip()
+        if "ark_balance_amount" in body:
+            if body["ark_balance_amount"] in (None, ""):
+                cfg.pop("ark_balance", None)
+            else:
+                cfg["ark_balance"] = {"amount": float(body["ark_balance_amount"]), "at": time.time()}
+        if body.get("ark_topup_amount"):
+            b = cfg.get("ark_balance")
+            if not b or b.get("amount") is None:
+                raise ValueError(gen.tr("topup_needs_cal"))
+            amt = float(body["ark_topup_amount"])
+            b["amount"] = round(float(b["amount"]) + amt, 4)
+            b.setdefault("topups", []).append({"amount": amt, "at": time.time()})
         if "admin_key" in body:
             if body["admin_key"]:
                 cfg["admin_key"] = body["admin_key"].strip()
@@ -404,11 +525,16 @@ def test_connection(body):
     saved_api = gen.API
     try:
         cfg = {**CFG, **{k: body[k] for k in ("api_url", "proxy") if k in body}}
-        key = (body.get("api_key") or "").strip() or gen.load_key(CFG)
-        gen.API = (cfg.get("api_url") or "https://api.openai.com/v1").rstrip("/")
         model = body.get("model") or CFG.get("model", "gpt-image-2.6-sunburst")
+        key = None if providers.is_ark(model) else ((body.get("api_key") or "").strip() or gen.load_key(CFG))
+        gen.API = (cfg.get("api_url") or "https://api.openai.com/v1").rstrip("/")
         t0 = time.time()
-        r = gen.probe(gen.build_opener(cfg), key, model)
+        if providers.is_ark(model):
+            key = (body.get("ark_api_key") or "").strip() or gen.load_ark_key(CFG)
+            base = (body.get("ark_api_url") or CFG.get("ark_api_url") or providers.ARK_URL).rstrip("/")
+            r = gen.probe(gen.build_opener(cfg), key, model, base=base, reach="cant_reach_ark")
+        else:
+            r = gen.probe(gen.build_opener(cfg), key, model)
         ms = round((time.time() - t0) * 1000)
         if r["listed"]:
             return {"ok": True, "msg": gen.tr("test_ok", ms=ms, m=model)}
@@ -475,12 +601,12 @@ class Handler(BaseHTTPRequestHandler):
             self.cors_origin = origin
         return True
 
-    def send(self, code, body, ctype="application/json; charset=utf-8"):
+    def send(self, code, body, ctype="application/json; charset=utf-8", cache="no-store"):
         data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         if getattr(self, "cors_origin", None):
             self.send_header("Access-Control-Allow-Origin", self.cors_origin)
             self.send_header("Vary", "Origin")
@@ -535,7 +661,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, history())
         if path == "/api/status":
             return self.send(200, {"running": running(), "sig": history_sig(), "spend": gen.spend_summary(OUT_DIR),
-                                   "usd_to_cny": CFG.get("usd_to_cny", 7.1), "balance": balance()})
+                                   "usd_to_cny": CFG.get("usd_to_cny", 7.1), "balance": balance(), "ark_balance": ark_balance()})
         if path == "/api/settings":
             return self.send(200, settings_view())
         if path.startswith("/img/"):
@@ -543,7 +669,15 @@ class Handler(BaseHTTPRequestHandler):
             if OUT_DIR.resolve() in p.parents and p.is_file():
                 ctype = {".png": "image/png", ".jpeg": "image/jpeg", ".jpg": "image/jpeg",
                          ".webp": "image/webp"}.get(p.suffix.lower(), "application/octet-stream")
-                return self.send(200, p.read_bytes(), ctype)
+                # file names carry a timestamp and are never rewritten, so the browser may keep them
+                return self.send(200, p.read_bytes(), ctype, cache="private, max-age=31536000, immutable")
+            return self.send(404, {"error": "not found"})
+        if path.startswith("/thumb/"):
+            name = unquote(path[7:])
+            t = find_thumb(name) if image_in_out_dir(name) else None
+            if t:
+                ctype = {".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png"}[t.suffix]
+                return self.send(200, t.read_bytes(), ctype, cache="private, max-age=86400")
             return self.send(404, {"error": "not found"})
         self.send(404, {"error": "not found"})
 
@@ -569,7 +703,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reference_setup(body)
         if path == "/api/size":
             try:
+                if providers.is_ark(body.get("model")):
+                    return self.send(200, {"size": providers.ark_size(body.get("size", ""), body["model"])})
                 return self.send(200, {"size": gen.parse_size(body.get("size", ""))})
+            except providers.ProviderError as e:
+                return self.send(200, {"error": gen.provider_msg(e)})
             except SystemExit as e:
                 return self.send(200, {"error": str(e)})
         if path == "/api/generate":
@@ -586,6 +724,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, set_fav(body.get("id", ""), bool(body.get("fav"))))
         if path == "/api/delete":
             return self.send(200, delete_record(body.get("id", "")))
+        if path == "/api/thumb":
+            try:
+                return self.send(200, save_thumb(body))
+            except (ValueError, OSError) as e:
+                return self.send(200, {"error": str(e)})
         if path == "/api/test":
             return self.send(200, test_connection(body))
         if path == "/api/shutdown":

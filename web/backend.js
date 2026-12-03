@@ -1,17 +1,18 @@
-/* 浏览器模式后端：没有本机服务时，网页用它直接在浏览器里调 OpenAI。
+/* 浏览器模式后端：没有本机服务时，网页用它直接在浏览器里调 OpenAI（或火山方舟的 Seedream）。
  * 对外只有 BB.handle(path, body)，返回的 JSON 和 server.py 的同名接口一致，
  * 所以 index.html 不用关心自己是连着本机服务还是在浏览器里独立运行。
  * 设置（含 API key）存 localStorage，出图记录和图片存 IndexedDB，都只在这个浏览器里。
  */
 const BB = (() => {
-  const VERSION = "0.6.0";
+  const VERSION = "0.7.0";
   const DEF = {
     api_url: "https://api.openai.com/v1", model: "gpt-image-2.6-sunburst", size: "2K 16:9", quality: "high",
     format: "png", moderation: "auto", low_balance_warn: 5, timeout: 900,
     confirm_over_usd: 0.5, clear_after_submit: false, rates: { text_in: 5, image_in: 8, image_out: 30, per_image: 0 },
   };
   const SETTABLE = ["api_url", "model", "size", "quality", "format", "moderation", "usd_to_cny", "low_balance_warn",
-    "timeout", "rates", "clear_after_submit", "confirm_over_usd", "agent_name", "fx_code", "fx_rate", "minimal_params", "balance_source"];
+    "timeout", "rates", "clear_after_submit", "confirm_over_usd", "agent_name", "fx_code", "fx_rate", "minimal_params", "balance_source",
+    "ark_api_url", "ark_watermark", "ark_optimize", "ark_low_balance_warn"];
   const CFG_KEY = "gis_cfg";
 
   // ---------- 设置 ----------
@@ -94,6 +95,90 @@ const BB = (() => {
     return checkSize(snap(w), snap(h));
   }
 
+
+  // ---------- 火山方舟 Seedream（移植自 scripts/providers.py，两边的表要保持一致） ----------
+  const ARK = (() => {
+    const URL_CN = "https://ark.cn-beijing.volces.com/api/v3", URL_INTL = "https://ark.ap-southeast.bytepluses.com/api/v3";
+    const MIN_PX = 921600, MAX_RATIO = 16, MAX_REF_BYTES = 30 * 1024 * 1024;
+    const MODELS = {
+      "seedream-5-5": { label: "Seedream 5.5", max_px: 8294400, refs: 10, formats: ["png", "jpeg"], transparent: true, optimize: ["standard"] },
+      "seedream-5-0-pro": { label: "Seedream 5.0 Pro", max_px: 4624220, refs: 10, formats: ["png", "jpeg"], transparent: false, optimize: ["standard", "fast"] },
+      "seedream-5-0-flash": { label: "Seedream 5.0 Flash", max_px: 4624220, refs: 10, formats: ["png", "jpeg"], transparent: false, optimize: ["standard"] },
+      "seedream-4-0": { label: "Seedream 4.0", max_px: 16777216, refs: 14, formats: [], transparent: false, optimize: ["standard", "fast"] },
+    };
+    const IDS = ["doubao-seedream-5-5-261028", "doubao-seedream-5-0-pro-260628", "doubao-seedream-5-0-flash-260915", "doubao-seedream-4-0-20260415"];
+    const TIER_AREA = { "1K": 1424 * 800, "1.5K": 2048 * 1152, "2K": 2816 * 1584, "4K": 3840 * 2160 };
+    // 元/张；out 按生成图的像素数分档（null = 不限），in 按参考图张数，free_in 张免费
+    const PRICES = {
+      "seedream-5-5": { in: 0.05, free_in: 0, out: [[2610000, 0.13], [4630000, 0.23], [8300000, 0.52]] },
+      "seedream-5-0-pro": { in: 0.02, free_in: 1, out: [[2610000, 0.30], [null, 0.60]] },
+      "seedream-5-0-flash": { in: 0, free_in: 0, out: [[null, 0.12]] },
+      "seedream-4-0": { in: 0, free_in: 0, out: [[null, 0.20]] },
+    };
+    const FAMS = Object.keys(MODELS).sort((a, b) => b.length - a.length);
+    const family = m => { const s = String(m || "").toLowerCase().replace(/\./g, "-"); return FAMS.find(f => s.includes(f)) || null; };
+    const isArk = m => !!family(m);
+    const spec = m => MODELS[family(m)];
+    const label = m => (family(m) ? MODELS[family(m)].label : m);
+    const snap16 = v => Math.max(16, Math.floor(v / 16) * 16);
+    function check(w, h, sp) {
+      let why = "";
+      if (!(w > 0 && h > 0) || Math.max(w, h) / Math.min(w, h) > MAX_RATIO) why = t("ark.ratio");
+      else if (w * h < MIN_PX || w * h > sp.max_px) why = t("ark.px", { lo: MIN_PX.toLocaleString(), hi: sp.max_px.toLocaleString(), n: (w * h).toLocaleString() });
+      if (why) throw new Error(t("ark.sizeInvalid", { s: `${w}x${h}`, m: sp.label, p: why }));
+      return `${w}x${h}`;
+    }
+    function size(text, model) {
+      const sp = spec(model);
+      let s = String(text || "").trim().replace(/[×*]/g, "x");
+      if (!s || s.toLowerCase() === "auto") s = "2K 1:1";
+      if (/x/i.test(s) && !s.includes(":")) { const [w, h] = s.toLowerCase().split("x").map(Number); return check(w, h, sp); }
+      const parts = s.toUpperCase().split(/\s+/);
+      if (parts.length !== 2 || !TIER_AREA[parts[0]] || !parts[1].includes(":")) throw new Error(t("ark.sizeBad", { s: text }));
+      const [rw, rh] = parts[1].split(":").map(Number);
+      if (!(rw > 0 && rh > 0)) throw new Error(t("ark.sizeBad", { s: text }));
+      const area = TIER_AREA[parts[0]];
+      if (area > sp.max_px) throw new Error(t("ark.tierMax", { m: sp.label, t: parts[0] }));
+      let w = snap16(Math.sqrt(area * rw / rh)), h = snap16(Math.sqrt(area * rh / rw));
+      if (Math.max(w, h) > MAX_RATIO * Math.min(w, h)) { if (w > h) w = Math.min(w, MAX_RATIO * h); else h = Math.min(h, MAX_RATIO * w); }
+      if (w * h < MIN_PX) { const k = Math.sqrt(MIN_PX / (w * h)); w = Math.ceil(w * k / 16) * 16; h = Math.ceil(h * k / 16) * 16; }
+      return check(w, h, sp);
+    }
+    function outputFormat(p) {
+      const sp = spec(p.model);
+      if (!sp.formats.length) return "jpeg";
+      return p.background === "transparent" || !sp.formats.includes(p.output_format) ? "png" : p.output_format;
+    }
+    function payload(p, refUrls, c) {
+      const sp = spec(p.model);
+      if (refUrls.length > sp.refs) throw new Error(t("ark.refsMax", { m: sp.label, n: sp.refs }));
+      if (p.background === "transparent" && !sp.transparent) throw new Error(t("ark.noTransparent", { m: sp.label }));
+      const b = { model: p.model, prompt: p.prompt, size: p.size, response_format: "b64_json", watermark: !!c.ark_watermark };
+      if (sp.formats.length) {
+        b.output_format = outputFormat(p);
+        if (p.background === "transparent" || p.background === "opaque") b.background = p.background;
+      }
+      const mode = p.optimize || c.ark_optimize || "standard";
+      if (sp.optimize.includes(mode) && mode !== "standard") b.optimize_prompt_options = { mode };
+      if (refUrls.length) b.image = refUrls.length === 1 ? refUrls[0] : refUrls;
+      if (family(p.model) === "seedream-4-0") b.sequential_image_generation = "disabled";
+      return b;
+    }
+    const prices = (model, c) => ({ ...PRICES[family(model)], ...(((c && c.ark_prices) || {})[family(model)] || {}) });
+    function imagePrice(model, sz, c) {
+      const [w, h] = String(sz).toLowerCase().split("x").map(Number), px = w * h, out = prices(model, c).out;
+      for (const [lim, pr] of out) if (lim == null || px <= lim) return +pr;
+      return +out[out.length - 1][1];
+    }
+    function cost(model, sizes, nRefs, c, calls = 1) {
+      const pr = prices(model, c);
+      const inputs = Math.max(0, nRefs - (+pr.free_in || 0)) * (+pr.in || 0) * calls;
+      return Math.round((sizes.reduce((a, s) => a + imagePrice(model, s, c), 0) + inputs) * 1e4) / 1e4;
+    }
+    return { URL_CN, URL_INTL, MAX_REF_BYTES, IDS, MODELS, TIER_AREA, family, isArk, spec, label, size, outputFormat, payload, imagePrice, cost };
+  })();
+  const arkBase = c => (c.ark_api_url || ARK.URL_CN).replace(/\/+$/, "");
+
   // ---------- 计费（移植自 gen.py calc_cost / spend_summary） ----------
   // per_image > 0 (relays that bill per image) → per_image × n; otherwise from token usage (null if none)
   function calcCost(usage, c, n = 1) {
@@ -108,14 +193,20 @@ const BB = (() => {
   const stampOf = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   function spendSummary(recs) {
     const today = stampOf(new Date()).slice(0, 8), month = today.slice(0, 6);
-    const t = { today: 0, month: 0, all: 0, count_today: 0 };
+    const t = { today: 0, month: 0, all: 0, count_today: 0, cny_today: 0, cny_month: 0, cny_all: 0 };
     for (const m of recs) {
-      const c = m.cost_usd || 0;
+      if (m.currency === "CNY") {  // Seedream（火山方舟）按人民币计，和美元分开算
+        const y = m.cost_cny || 0;
+        t.cny_all += y;
+        if (m.time.startsWith(month)) t.cny_month += y;
+        if (m.time.startsWith(today)) t.cny_today += y;
+      }
+      const c = m.currency === "CNY" ? 0 : (m.cost_usd || 0);
       t.all += c;
       if (m.time.startsWith(month)) t.month += c;
       if (m.time.startsWith(today)) { t.today += c; if (m.status !== "failed" || m.charged) t.count_today++; }
     }
-    for (const k of ["today", "month", "all"]) t[k] = Math.round(t[k] * 1e4) / 1e4;
+    for (const k of ["today", "month", "all", "cny_today", "cny_month", "cny_all"]) t[k] = Math.round(t[k] * 1e4) / 1e4;
     return t;
   }
 
@@ -176,10 +267,21 @@ const BB = (() => {
       const r = await adminSpendSince(b.at, c);
       if (r.value != null) { spent = r.value; source = "admin"; } else error = r.error;
     }
-    if (spent == null) spent = recs.filter(m => m.time >= since).reduce((a, m) => a + (m.cost_usd || 0), 0);
+    if (spent == null) spent = recs.filter(m => m.time >= since && m.currency !== "CNY").reduce((a, m) => a + (m.cost_usd || 0), 0);
     const remaining = +b.amount - spent;
     return { set: true, amount: +b.amount, at: b.at, spent: Math.round(spent * 1e4) / 1e4, remaining: Math.round(remaining * 1e4) / 1e4,
       source, error, low: remaining < +(c.low_balance_warn ?? 5) };
+  }
+
+  // 火山方舟余额（人民币）：API key 查不到余额，跟 OpenAI 一样 = 校准值（含记的充值）− 校准后本工具的花费
+  function arkBalance(c, recs) {
+    const b = c.ark_balance;
+    if (!b || b.amount == null) return { set: false, configured: !!c.ark_api_key };
+    const since = stampOf(new Date(b.at * 1000));
+    const spent = recs.filter(m => m.time >= since && m.currency === "CNY").reduce((a, m) => a + (m.cost_cny || 0), 0);
+    const remaining = +b.amount - spent;
+    return { set: true, configured: true, amount: +b.amount, at: b.at, spent: Math.round(spent * 1e4) / 1e4,
+      remaining: Math.round(remaining * 1e4) / 1e4, low: remaining < +(c.ark_low_balance_warn ?? 5) };
   }
 
   // ---------- 出图 ----------
@@ -225,10 +327,89 @@ const BB = (() => {
     return same.length ? same.reduce((a, m) => a + m.cost_usd / m.files.length, 0) / same.length * (params.n || 1) : null;
   }
 
+
+  // Seedream：一次调用出一张，n 张就发 n 次（最多同时 4 个）；参考图直接用 data URL 放进 image 字段
+  async function generateArk(body, c, prompt, model) {
+    if (!c.ark_api_key) return { error: t("ark.noKey") };
+    if (body.mask) return { error: t("ark.noMask") };
+    const refs = body.refs || [];
+    for (const r of refs) if ((r.data || "").length * 0.75 > ARK.MAX_REF_BYTES) return { error: t("ark.refBig", { p: r.name || "ref", mb: ((r.data.length * 0.75) / 1048576).toFixed(1) }) };
+    let params, pl;
+    try {
+      params = { model, prompt, size: ARK.size(body.size || c.size, model), n: +body.n || 1, output_format: body.format || c.format };
+      if (body.background && body.background !== "auto") params.background = body.background;
+      if (body.optimize || c.ark_optimize) params.optimize = body.optimize || c.ark_optimize;
+      params.output_format = ARK.outputFormat(params);
+      pl = ARK.payload(params, refs.map(r => r.data), c);
+    } catch (e) { return { error: e.message }; }
+    const ext = params.output_format, n = params.n;
+    const now = new Date(), stamp = stampOf(now), name = safeName(body.name);
+    const id = `${stamp}_${name}_${Math.random().toString(36).slice(2, 6)}`;
+    const job = { started: now.getTime() / 1000, name, source: "web", refs: refs.length, size: params.size, quality: null, model, prompt };
+    RUNNING.push(job);
+    const t0 = performance.now(), secs = () => Math.round((performance.now() - t0) / 100) / 10;
+    const base = { id, time: stamp, endpoint: "/images/generations", params, refs: refs.map(r => r.name || "ref"), mask: null, provider: "ark", currency: "CNY" };
+    const one = async () => {
+      let r;
+      try {
+        r = await fetch(arkBase(c) + "/images/generations", { method: "POST", signal: AbortSignal.timeout((+c.timeout || 900) * 1000),
+          headers: { Authorization: `Bearer ${c.ark_api_key}`, "Content-Type": "application/json" }, body: JSON.stringify(pl) });
+      } catch (e) {
+        return { kind: "err", msg: e.name === "TimeoutError" ? t("be.timeout") : t("ark.rejected") };
+      }
+      if (!r.ok) return { kind: "err", msg: await openaiError(r) };
+      try { return { kind: "ok", resp: await r.json() }; }
+      catch (e) { return { kind: "lost", msg: e.message }; }  // 图已生成（已扣费），但响应传到一半断了
+    };
+    try {
+      const results = [];
+      for (let i = 0; i < n; i += 4) results.push(...await Promise.all(Array.from({ length: Math.min(4, n - i) }, one)));
+      const images = [], errors = [], usage = {};
+      let lost = 0;
+      for (const x of results) {
+        if (x.kind === "ok") {
+          for (const it of x.resp.data || []) { if (it.error) errors.push(it.error.message || "error"); else if (it.b64_json || it.url) images.push(it); }
+          for (const [k, v] of Object.entries(x.resp.usage || {})) if (typeof v === "number") usage[k] = (usage[k] || 0) + v;
+        } else if (x.kind === "lost") lost++;
+        else errors.push(x.msg);
+      }
+      const lostCost = lost ? ARK.cost(model, Array(lost).fill(params.size), refs.length, c, lost) : 0;
+      const lostMsg = lost ? t("be.lost", { c: "¥" + lostCost.toFixed(2) }) : "";
+      if (!images.length) {
+        const msg = lostMsg || errors[0] || t("be.noImage");
+        await putRecord({ ...base, status: "failed", error: msg, seconds: secs(), cost_usd: 0, cost_cny: lostCost, files: [], ...(lost ? { charged: true } : {}) });
+        return { error: msg };
+      }
+      const files = [], sizes = [];
+      for (const [i, item] of images.entries()) {
+        const imgId = `${id}_${i + 1}`;
+        await putImage(imgId, await itemBlob(item, ext));
+        files.push(imgId);
+        sizes.push(item.size || params.size);
+      }
+      navigator.storage?.persist?.();
+      const rec = { ...base, status: "done", seconds: secs(), usage: Object.keys(usage).length ? usage : null, cost_usd: 0,
+        cost_cny: Math.round((ARK.cost(model, sizes, refs.length, c, files.length) + lostCost) * 1e4) / 1e4, files };
+      if (errors.length || lost) rec.partial_error = t("ark.partial", { ok: files.length, n, e: errors.slice(0, 2).join("; ") || lostMsg });
+      await putRecord(rec);
+      return { ...rec, files: await Promise.all(files.map(urlOf)) };
+    } catch (e) {
+      const msg = e.message || String(e);
+      await putRecord({ ...base, status: "failed", error: msg, seconds: secs(), cost_usd: 0, cost_cny: 0, files: [] });
+      return { error: msg };
+    } finally {
+      RUNNING = RUNNING.filter(j => j !== job);
+    }
+  }
+
   async function generate(body) {
     const c = cfg();
-    if (!c.api_key) return { error: t("be.noKey") };
     const prompt = (body.prompt || "").trim();
+    if (ARK.isArk(body.model || c.model)) {
+      if (!prompt) return { error: t("be.emptyPrompt") };
+      return generateArk(body, c, prompt, body.model || c.model);
+    }
+    if (!c.api_key) return { error: t("be.noKey") };
     if (!prompt) return { error: t("be.emptyPrompt") };
     let size;
     try { size = parseSize(body.size || c.size); } catch (e) { return { error: e.message }; }
@@ -326,6 +507,7 @@ const BB = (() => {
     for (const k of SETTABLE) v[k] = c[k];
     return { ...v, mode: "browser", api_key_masked: maskKey(c.api_key), key_source: t("be.keySrc"),
       admin_key_masked: maskKey(c.admin_key), balance: c.balance || null, out_dir: t("be.outDir"),
+      ark_api_key_masked: maskKey(c.ark_api_key), ark_key_source: t("be.keySrc"), ark_balance: c.ark_balance || null,
       storage_bytes: usage, version: VERSION, skill_dir: "", config_file: "" };
   }
   async function saveSettings(b) {
@@ -333,6 +515,16 @@ const BB = (() => {
     for (const k of SETTABLE) if (k in b) c[k] = b[k];
     if (b.api_key) c.api_key = String(b.api_key).trim();
     if ("admin_key" in b) { if (b.admin_key) c.admin_key = String(b.admin_key).trim(); else delete c.admin_key; }
+    if (b.ark_api_key) c.ark_api_key = String(b.ark_api_key).trim();
+    if ("ark_balance_amount" in b) {
+      if (b.ark_balance_amount === "" || b.ark_balance_amount == null) delete c.ark_balance;
+      else c.ark_balance = { amount: +b.ark_balance_amount, at: Date.now() / 1000 };
+    }
+    if (+b.ark_topup_amount) {
+      if (!c.ark_balance || c.ark_balance.amount == null) return { error: t("toast.needCal") };
+      c.ark_balance.amount = Math.round((+c.ark_balance.amount + +b.ark_topup_amount) * 1e4) / 1e4;
+      (c.ark_balance.topups ||= []).push({ amount: +b.ark_topup_amount, at: Date.now() / 1000 });
+    }
     if ("balance_amount" in b) {
       if (b.balance_amount === "" || b.balance_amount == null) delete c.balance;
       else c.balance = { amount: +b.balance_amount, at: Date.now() / 1000 };
@@ -348,6 +540,7 @@ const BB = (() => {
     return settingsView();
   }
   async function test(b) {
+    if (ARK.isArk(b.model || cfg().model)) return testArk(b);
     const c = cfg(), key = (b.api_key || "").trim() || c.api_key;
     if (!key) return { ok: false, msg: t("be.noKeyTest") };
     const t0 = performance.now(), base = (b.api_url || c.api_url || DEF.api_url).replace(/\/+$/, ""), model = b.model || c.model;
@@ -366,18 +559,33 @@ const BB = (() => {
     }
   }
 
+  async function testArk(b) {
+    const c = cfg(), key = (b.ark_api_key || "").trim() || c.ark_api_key, model = b.model;
+    if (!key) return { ok: false, msg: t("ark.noKey") };
+    const base = (b.ark_api_url || c.ark_api_url || ARK.URL_CN).replace(/\/+$/, ""), t0 = performance.now();
+    // 浏览器里没法免费验证火山的 key：/models 的跨域头是重复的 "*,*"（浏览器拒收），出错的响应又不带跨域头，
+    // key 不对和网络不通在网页里看起来一样。所以这里只确认网络能连上；出图接口成功时的跨域头是正常的，出图不受影响。
+    try {
+      await fetch(`${base}/models`, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(15000) });
+      return { ok: true, msg: t("ark.testReach", { ms: Math.round(performance.now() - t0) }) };
+    } catch (e) {
+      return { ok: false, msg: t("ark.cantConnect", { e: e.message }), raw: e.message };
+    }
+  }
+
   // ---------- 路由（和 server.py 同名） ----------
   async function handle(path, body) {
     try {
       switch (path) {
-        case "/api/size": try { return { size: parseSize(body.size) }; } catch (e) { return { error: e.message }; }
+        case "/api/size": try { return { size: ARK.isArk(body.model) ? ARK.size(body.size, body.model) : parseSize(body.size) }; } catch (e) { return { error: e.message }; }
         case "/api/generate": return await generate(body);
         case "/api/history": return await history();
         case "/api/status": {
           const recs = await allRecords(), c = cfg();
           const last = recs.reduce((a, m) => (m.id > a ? m.id : a), "");
           return { running: RUNNING.map(j => ({ ...j, elapsed: Math.round(Date.now() / 1000 - j.started) })),
-            sig: `${recs.length}:${last}`, spend: spendSummary(recs), usd_to_cny: c.usd_to_cny, balance: await balance(c, recs) };
+            sig: `${recs.length}:${last}`, spend: spendSummary(recs), usd_to_cny: c.usd_to_cny, balance: await balance(c, recs),
+            ark_balance: arkBalance(c, recs) };
         }
         case "/api/settings": return body ? await saveSettings(body) : await settingsView();
         case "/api/test": return await test(body || {});
@@ -389,5 +597,5 @@ const BB = (() => {
       return { error: `${e.name}: ${e.message}` };
     }
   }
-  return { handle };
+  return { handle, ark: ARK };
 })();

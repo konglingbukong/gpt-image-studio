@@ -21,10 +21,10 @@
   }
 
   function refStatus() {
-    $("#libRefCount").textContent = t("lib.refCount", {n: st.refs.length, max: MAX_REFS});
+    $("#libRefCount").textContent = t("lib.refCount", {n: st.refs.length, max: maxRefs()});
     const added = current && st.refs.some(r => r.libraryId === current.view.id);
-    const full = st.refs.length >= MAX_REFS;
-    addButton.textContent = t(added ? "lib.added" : full ? "toast.maxRefs" : "lib.add");
+    const full = st.refs.length >= maxRefs();
+    addButton.textContent = t(added ? "lib.added" : full ? "toast.maxRefsN" : "lib.add", {n: maxRefs()});
     addButton.disabled = loadingOriginal || !current || added || full;
     grid.querySelectorAll("button").forEach(button => {
       const selected = current && button.dataset.group === current.group.views[0].id;
@@ -141,7 +141,7 @@
       ref.libraryId = view.id;
       ref.libraryLabel = [t("lib." + type), group.name, view.angle].filter(Boolean).join(" · ");
       const added = appendRef(ref);
-      $("#libMessage").textContent = added ? t("lib.attached", {n: st.refs.length, name: ref.libraryLabel}) : t("toast.maxRefs");
+      $("#libMessage").textContent = added ? t("lib.attached", {n: st.refs.length, name: ref.libraryLabel}) : t("toast.maxRefsN", {n: maxRefs()});
     } catch {
       $("#libMessage").textContent = t("lib.error");
     } finally {
